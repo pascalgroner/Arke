@@ -34,6 +34,8 @@ without naming a folder. From Finder or the Dock it opens where the settings say
 | Icons | The system's icons for files, folders and applications |
 | Applications | A double click or Enter starts a `.app`; **Open in new tab** looks inside it |
 | Open with | The applications macOS lists for the file, and **Choose another app** |
+| Your own commands | Programs you add in Settings › Context menu run with the selected files |
+| txtkit | Edit files and follow logs, see [below](#edit-files-and-follow-logs-with-txtkit) |
 | Open in Terminal | Opens Terminal.app in the selected folder or the one shown (menu, or right click) |
 | Go to a folder | Cmd+Shift+G or Cmd+L, then type a path; `~` is your home folder |
 | Favorites | Right click a folder in the sidebar or the list to add it |
@@ -41,6 +43,28 @@ without naming a folder. From Finder or the Dock it opens where the settings say
 | Changes | Folders update as files change (FSEvents) |
 | Hidden files | Cmd+Shift+. as in Finder |
 | Clipboard | Files copied in Arke paste in Finder, and the other way round |
+
+## Edit files and follow logs with txtkit
+
+[txtkit](https://github.com/pascalgroner/txtkit-rs) is a text editor with tools for Markdown, CSV, JSON, YAML, XML,
+SQL and log files. Arke can put it into the right-click menu.
+
+**Install it**
+
+1. Download the macOS disk image from the [latest release](https://github.com/pascalgroner/txtkit-rs/releases/latest).
+2. Open it and drag txtkit onto Applications.
+
+**Add it to Arke:** open **Settings › Integration**, and at **Edit and follow with txtkit** press **Add to menu**. Arke looks in
+`/Applications`, `~/Applications`, `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+
+| Command | Offered on | What it does |
+| --- | --- | --- |
+| Edit with txtkit | Any file | Opens the selected files in txtkit |
+| Follow log with txtkit | `.log`, `.out`, `.err`, `.txt` | Opens them and shows new lines as they arrive, like `tail -f` |
+
+Following needs txtkit 0.9.154 or newer (the `--follow` option). The two commands are ordinary commands of your own:
+rename them, give them shortcuts or remove them in **Settings › Context menu**. If you move txtkit, press the button
+again (it reads **Added**).
 
 ## Different from the Windows version
 

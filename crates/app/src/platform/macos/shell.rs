@@ -278,6 +278,16 @@ impl Shell for SystemShell {
         Ok(())
     }
 
+    fn run_command(
+        &self,
+        program: &Path,
+        args: &std::ffi::OsStr,
+        dir: &Path,
+    ) -> Result<(), ShellError> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        Ok(system::run(program, args, dir)?)
+    }
+
     fn run_with_files(&self, program: &Path, files: &[PathBuf]) -> Result<(), ShellError> {
         debug_assert!(!arke_core::fs::is_ui_thread());
         if program

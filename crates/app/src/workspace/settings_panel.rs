@@ -211,6 +211,8 @@ pub(crate) struct SettingsPanel {
     /// The external copy and preview programs' command lines (`external.rs`).
     copy_input: Entity<TextInput>,
     preview_input: Entity<TextInput>,
+    /// "Add to menu" found no txtkit.
+    txtkit_missing: bool,
     /// The message the external preview program is sent when the selection changes.
     switch_input: Entity<TextInput>,
     /// The language the boxes' placeholders are in ([`Self::translate_boxes`]).
@@ -934,6 +936,7 @@ impl SettingsPanel {
             route_input,
             copy_input,
             preview_input,
+            txtkit_missing: false,
             switch_input,
             boxes_language: settings.language,
             shortcuts,

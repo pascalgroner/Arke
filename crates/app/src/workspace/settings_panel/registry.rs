@@ -1562,6 +1562,14 @@ pub(super) static ROWS: &[Row] = &[
         files::external_copy,
     )
     .holds(private!(external_copy, |s| command_words(&s.external_copy))),
+    Row::new(
+        (P::Integration, G::Programs, 30),
+        "txtkit",
+        "settings.txtkit",
+        files::txtkit_commands,
+    )
+    .when(|_| cfg!(target_os = "macos"))
+    .words(&["txtkit", "editor", "log", "tail", "follow"]),
     // About and updates.
     Row::new(
         (P::About, G::AboutHead, 10),

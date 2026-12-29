@@ -180,6 +180,7 @@ mod tags;
 mod thumb_host;
 mod touch_hold;
 mod tray;
+mod txtkit;
 mod type_facts;
 mod ui_stall;
 #[cfg(windows)]

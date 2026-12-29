@@ -358,6 +358,37 @@ pub(super) fn external_preview_switch(p: &Page<'_>, cx: &mut Context<SettingsPan
     )
 }
 
+/// txtkit as the program to edit files and follow logs with: its commands, and how to get it.
+pub(super) fn txtkit_commands(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let added = crate::txtkit::added(&p.s.commands);
+    let add = text_button(
+        "txtkit-add",
+        if added {
+            t!("settings.txtkit_added")
+        } else {
+            t!("settings.txtkit_add")
+        },
+        cx.listener(|_, _: &ClickEvent, _, cx| SettingsPanel::add_txtkit(cx)),
+    );
+    let help = text_button(
+        "txtkit-help",
+        t!("settings.txtkit_help"),
+        cx.listener(|_, _: &ClickEvent, _, cx| {
+            super::super::update_page::open_url(crate::txtkit::INSTALL_HELP, cx);
+        }),
+    );
+    card(
+        Icon::Rename,
+        t!("settings.txtkit"),
+        Some(if p.panel.txtkit_missing {
+            t!("settings.txtkit_missing")
+        } else {
+            t!("settings.txtkit_desc")
+        }),
+        two_controls(add, theme::s_8(), help),
+    )
+}
+
 /// The program copies and moves go to instead of Arke's engine.
 pub(super) fn external_copy(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     let input = &p.panel.copy_input;
@@ -371,6 +402,24 @@ pub(super) fn external_copy(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> An
 }
 
 impl SettingsPanel {
+    /// Looks for txtkit off the UI thread and adds its commands, or says it isn't there.
+    fn add_txtkit(cx: &mut Context<Self>) {
+        let found = cx.background_executor().spawn(async {
+            crate::txtkit::find(&arke_platform::paths::home(), std::path::Path::new("/"))
+        });
+        cx.spawn(async move |this, cx| {
+            let found = found.await;
+            let _ = this.update(cx, |this, cx| {
+                this.txtkit_missing = found.is_none();
+                if let Some(exe) = found {
+                    set(cx, |s| crate::txtkit::add(&mut s.commands, &exe));
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// An external program's command line: saved as typed (it is only read when a copy starts or
     /// Space is pressed); Enter and Esc return to the page.
     pub(super) fn on_command_input(

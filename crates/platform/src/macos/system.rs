@@ -4,9 +4,9 @@
 
 //! What else the file view asks of macOS: opening files, the local time and disk space.
 
-use std::ffi::{CString, OsStr};
+use std::ffi::{CString, OsStr, OsString};
 use std::io;
-use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -57,6 +57,39 @@ pub fn reveal(path: &Path) -> io::Result<()> {
 /// Opens Terminal in `folder`.
 pub fn open_terminal(folder: &Path) -> io::Result<()> {
     open_command(&[OsStr::new("-a"), OsStr::new("Terminal"), absolute(folder)?])
+}
+
+/// The arguments of `line`, a command line as Arke writes it: split at spaces outside double
+/// quotes, which are removed. No path it puts there holds a quote.
+fn command_words(line: &OsStr) -> Vec<OsString> {
+    let mut words = Vec::new();
+    let mut word: Option<Vec<u8>> = None;
+    let mut quoted = false;
+    for &byte in line.as_bytes() {
+        match byte {
+            b'"' => {
+                quoted = !quoted;
+                word.get_or_insert_default();
+            }
+            b' ' | b'\t' if !quoted => {
+                words.extend(word.take().map(OsString::from_vec));
+            }
+            _ => word.get_or_insert_default().push(byte),
+        }
+    }
+    words.extend(word.map(OsString::from_vec));
+    words
+}
+
+/// Starts `program` with the arguments of `line` in `dir`, and doesn't wait for it.
+pub fn run(program: &Path, line: &OsStr, dir: &Path) -> io::Result<()> {
+    let mut child = Command::new(program)
+        .args(command_words(line))
+        .current_dir(dir)
+        .spawn()?;
+    // Waited for on a thread of its own, so it leaves no dead process behind.
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// `time` in the local time zone: year, month, day, hour, minute, second.
@@ -161,5 +194,48 @@ mod tests {
         let points = mount_points();
         assert!(points.contains(&PathBuf::from("/")), "{points:?}");
         assert!(points.iter().all(|p| p.is_absolute()));
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+
+    fn split(line: &str) -> Vec<String> {
+        command_words(OsStr::new(line))
+            .iter()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_command_line_splits_at_spaces_outside_quotes() {
+        assert_eq!(
+            split(r#"--follow "/a b/x.log" /c"#),
+            ["--follow", "/a b/x.log", "/c"]
+        );
+        assert_eq!(split(r#"--name="a b".bak  """#), ["--name=a b.bak", ""]);
+        assert!(split("  ").is_empty());
+    }
+
+    #[test]
+    fn a_command_runs_in_the_folder_given() {
+        let dir = std::env::temp_dir().join(format!("arke-run-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        run(
+            Path::new("/usr/bin/touch"),
+            OsStr::new(r#""made here""#),
+            &dir,
+        )
+        .unwrap();
+        let made = dir.join("made here");
+        for _ in 0..200 {
+            if made.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(made.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
