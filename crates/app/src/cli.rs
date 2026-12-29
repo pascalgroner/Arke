@@ -79,6 +79,23 @@ pub(crate) fn parse_args() -> Args {
     parse_args_from(std::env::args_os().skip(1))
 }
 
+#[cfg(any(target_os = "macos", test))]
+/// The folder to show when the command line names nothing and Arke was started by typing its
+/// name in a terminal: `cwd`, the folder typed in, as `open .` would (macOS).
+pub(crate) fn terminal_folder(
+    args: &Args,
+    from_terminal: bool,
+    cwd: Option<PathBuf>,
+) -> Option<PathBuf> {
+    let asked_for_nothing = args.path.is_none()
+        && args.page.is_none()
+        && args.search.is_none()
+        && args.bench.is_none()
+        && !args.background
+        && !args.quit;
+    cwd.filter(|_| from_terminal && asked_for_nothing)
+}
+
 /// The command line as text, for reading flags (`--indexd`, `--uninstall`, `--api`, the update
 /// hand-off). `std::env::args` panics on an argument that isn't valid Unicode, such as a folder
 /// whose name has a lone surrogate; here such an argument keeps U+FFFD in its place. The folder
@@ -368,5 +385,30 @@ mod arg_tests {
         assert_eq!(args.window_bench(), Some(BenchMode::Scroll));
         assert_eq!(args.path, Some(PathBuf::from(r"C:\big")));
         assert_eq!(parse(&["--bench"]).window_bench(), Some(BenchMode::Startup));
+    }
+
+    #[test]
+    fn started_in_a_terminal_without_a_folder_it_opens_the_current_one() {
+        let here = || Some(PathBuf::from("/Users/me/project"));
+        assert_eq!(terminal_folder(&parse(&[]), true, here()), here());
+        assert_eq!(
+            terminal_folder(&parse(&["--new-window"]), true, here()),
+            here()
+        );
+        // From Finder or the Dock there is no terminal, and the current folder is `/`.
+        assert_eq!(terminal_folder(&parse(&[]), false, here()), None);
+        for line in [
+            &["/tmp"][..],
+            &["--search", "x"],
+            &["--background"],
+            &["--quit"],
+            &["--bench"],
+        ] {
+            assert_eq!(
+                terminal_folder(&parse(line), true, here()),
+                None,
+                "{line:?}"
+            );
+        }
     }
 }

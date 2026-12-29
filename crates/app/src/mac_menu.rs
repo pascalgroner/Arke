@@ -224,6 +224,8 @@ pub(crate) fn bindings() -> Vec<KeyBinding> {
     }
     vec![
         KeyBinding::new("cmd-h", HideArke, None),
+        // Finder's "Go to Folder"; Command+L, as elsewhere, works too.
+        KeyBinding::new("cmd-shift-g", crate::explorer::FocusPathBar, None),
         KeyBinding::new("alt-cmd-h", HideOthers, None),
     ]
 }

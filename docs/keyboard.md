@@ -27,6 +27,7 @@ The macOS port isn't finished (see the architecture guide). Where this guide say
 - **Cmd+Backspace** moves the selection to the Trash, **Option+Cmd+Backspace** deletes it for good.
   Cmd+D does not delete.
 - **Cmd+Shift+.** shows and hides hidden files, as in Finder.
+- **Cmd+Shift+G**, as **Cmd+L**, goes to the path bar.
 - **Cmd+Q** quits.
 - In a text box, Option with the arrow keys or Backspace works by word, and Cmd with Left or Right
   goes to the start or end of the line.

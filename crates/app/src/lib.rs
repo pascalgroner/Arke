@@ -298,6 +298,15 @@ pub fn run() -> std::process::ExitCode {
         return code;
     }
     let mut args = parse_args();
+    // Finder and the Dock give no terminal and start in `/`, which nobody asked to see.
+    #[cfg(target_os = "macos")]
+    if let Some(folder) = cli::terminal_folder(
+        &args,
+        std::io::IsTerminal::is_terminal(&std::io::stdin()),
+        std::env::current_dir().ok(),
+    ) {
+        args.path = Some(folder);
+    }
     // As the folder handler the shell hands over every folder, virtual ones included: what Arke
     // can't show goes to Explorer right away, before anything is initialized.
     // Not a place Arke wrote itself for a new window of its own (`instance::PLACE_ARG`).

@@ -767,7 +767,7 @@ impl Explorer {
         if self.hold_open_for_rename(&path, is_dir) {
             return;
         }
-        if is_dir {
+        if is_dir && !is_app_bundle(&path) {
             self.navigate(path, NavKind::New, cx);
         } else if cfg!(target_family = "wasm")
             && !arke_core::archive_path::in_archive(&path)
@@ -1233,5 +1233,36 @@ impl PointList for Explorer {
         }
         self.press.on_release = None;
         cx.notify();
+    }
+}
+
+/// Whether `path`, a folder, is a macOS application, which opening starts, as in Finder. "Open
+/// in new tab" still goes into it.
+fn is_app_bundle(path: &std::path::Path) -> bool {
+    cfg!(target_os = "macos")
+        && path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+}
+
+#[cfg(test)]
+mod app_bundle_tests {
+    use super::*;
+
+    #[test]
+    fn only_macos_starts_an_app_folder() {
+        for (path, app) in [
+            ("/Applications/Safari.app", true),
+            ("/x/Tool.APP", true),
+            ("/Applications", false),
+            ("/x/app", false),
+        ] {
+            let expected = app && cfg!(target_os = "macos");
+            assert_eq!(
+                is_app_bundle(std::path::Path::new(path)),
+                expected,
+                "{path}"
+            );
+        }
     }
 }

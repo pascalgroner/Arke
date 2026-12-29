@@ -1,0 +1,32 @@
+#!/bin/sh
+# Opens Arke from a terminal, in the folder typed in: `arke`, `arke ~/Downloads`, `arke ..`.
+# Link it into your PATH:  ln -s "$PWD/packaging/macos/arke" /usr/local/bin/arke
+# It takes ARKE_BIN, then the installed Arke.app, then the newest build of this checkout.
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+repo=$(cd "$(dirname "$self")/../.." && pwd)
+
+bin=${ARKE_BIN:-}
+[ -n "$bin" ] || [ ! -x /Applications/Arke.app/Contents/MacOS/arke ] ||
+  bin=/Applications/Arke.app/Contents/MacOS/arke
+if [ -z "$bin" ]; then
+  for exe in "$repo"/target/release/arke "$repo"/target/release-fast/arke "$repo"/target/debug/arke; do
+    if [ -x "$exe" ] && { [ -z "$bin" ] || [ "$exe" -nt "$bin" ]; }; then bin=$exe; fi
+  done
+fi
+if [ -z "$bin" ]; then
+  echo "arke: no build found; run ./test-run.sh --build in $repo" >&2
+  exit 1
+fi
+
+# In the background, so the terminal is free again.
+[ $# -gt 0 ] || set -- "$PWD"
+nohup "$bin" "$@" >/dev/null 2>&1 &
