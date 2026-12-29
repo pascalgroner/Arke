@@ -8,6 +8,7 @@ Start with the [README](../README.md); these pages go into more detail.
 | --- | --- |
 | [Questions and known limitations](faq.md) ([简体中文](faq.zh-CN.md)) | Things that work differently than you might expect, and what to do about them |
 | [Features](features.md) | Everything Arke does, area by area |
+| [Arke on macOS](macos.md) | What the macOS port adds, how it differs from Windows, what is missing |
 | [Keyboard guide](keyboard.md) | Every default shortcut, written to be read with a screen reader |
 | [Search syntax](search.md) | Filters you can type in the search box (`ext:`, `size:`, `dm:` and more) |
 | [What Arke changes on your system](system-changes.md) | Every file and registry key Arke writes, and how each is undone |
@@ -26,6 +27,7 @@ Start with the [README](../README.md); these pages go into more detail.
 
 | Page | What it covers |
 | --- | --- |
+| [macOS release plan](macos-release.md) | What signed macOS downloads need |
 | [Architecture](architecture.md) | How the crates are split and the rules that keep them apart |
 | [Design rules](design.md) | Colors, sizes, motion, focus and wording, as the code has them |
 | [Welcome page presets](onboarding-presets.md) | What each way of working offered on the welcome page sets, and where that comes from |
