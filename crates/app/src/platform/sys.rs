@@ -308,8 +308,8 @@ pub(crate) use super::windows::file_in_use;
 // Tests: sets all of a file's times, the creation time included
 #[cfg(all(windows, test))]
 pub(crate) use super::windows::set_file_times;
-// (Linux: its access and change times; there is no creation time to set)
-#[cfg(all(target_os = "linux", test))]
+// (Linux and macOS: its access and change times; there is no creation time to set)
+#[cfg(all(any(target_os = "linux", target_os = "macos"), test))]
 pub(crate) use super::port::sys::set_file_times;
 
 // The HTTP transport for WebDAV (`None`: there is none here; why is logged)

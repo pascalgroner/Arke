@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms under section 7 of the license: see NOTICE.
 
-//! File operations as the app asks for them on Linux. Arke runs them itself
-//! (`arke_platform::linux::file_ops`), with the trash the desktop's file managers share and the
-//! app's words for what the system has none for. Name conflicts are settled with the user before
+//! File operations as the app asks for them on Linux and macOS. Arke runs them itself
+//! (`arke_platform`'s `unix/file_ops.rs`), with the system's trash and the app's words for what
+//! the system has none for. Name conflicts are settled with the user before
 //! (`explorer/conflicts.rs`) and the progress center draws the progress, so nothing here shows a
 //! window.
 
 use std::sync::Arc;
 
+#[cfg(target_os = "linux")]
 use arke_platform::linux::file_ops::{self, Trash, Words};
+#[cfg(target_os = "macos")]
+use arke_platform::macos::file_ops::{self, Trash, Words};
 
 use crate::shell::{FileOp, OpOutcome, OpProgress, SettledOp, ShellError, Undo};
 

@@ -28,12 +28,15 @@
 //! are declared on Windows alone and call `crate::platform::windows` directly. On other systems
 //! the facades take stand-ins by the same names from `unported.rs`, which find nothing, do
 //! nothing or fail as unsupported, so the app builds there. Linux's port (`linux.rs`) replaces
-//! them one by one and passes on the rest, and so does the browser's (`web.rs`), for the Arke on
-//! its website.
+//! them one by one and passes on the rest, and so do macOS' (`macos.rs`, file operations, open,
+//! clipboard and places so far) and the browser's (`web.rs`), for the Arke on its website.
 
 // Read in the menu host (`shell_host.rs`), which only Windows has.
 #[cfg(windows)]
 pub(crate) mod context_menu;
+// File operations on the systems where Arke runs them itself.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod file_ops;
 pub(crate) mod hotkey;
 pub(crate) mod http;
 pub(crate) mod sys;
@@ -45,6 +48,8 @@ pub(crate) use arke_platform::{
 };
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(not(windows))]
 #[cfg_attr(
     target_os = "linux",
@@ -64,7 +69,14 @@ pub(crate) mod windows;
 /// elsewhere.
 #[cfg(target_os = "linux")]
 use linux as port;
-#[cfg(not(any(windows, target_os = "linux", target_family = "wasm")))]
+#[cfg(target_os = "macos")]
+use macos as port;
+#[cfg(not(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_family = "wasm"
+)))]
 use unported as port;
 #[cfg(target_family = "wasm")]
 use web as port;

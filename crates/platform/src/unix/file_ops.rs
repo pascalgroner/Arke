@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms under section 7 of the license: see NOTICE.
 
-//! File operations on Linux: copying, moving, renaming, deleting (to the trash or for good), new
-//! folders and files, and undoing them. There is no system copy engine to hand them to, so they
+//! File operations on Linux and macOS: copying, moving, renaming, deleting (to the trash or for good), new folders and files, and undoing them. There is no system copy engine to hand them to, so they
 //! run here, item by item. Name conflicts are settled with the user before ([`SettledOp`]) and
 //! nothing here asks; progress and cancel go through [`OpProgress`].
 //!
@@ -42,6 +41,10 @@ use std::time::{Duration, Instant};
 use arke_core::failure::FailReason;
 
 use crate::error::PlatformError;
+#[cfg(target_os = "linux")]
+use crate::linux::trash;
+#[cfg(target_os = "macos")]
+use crate::macos::trash;
 use crate::types::{
     FileOp, Found, ItemFailure, Landing, OpOutcome, OpProgress, Placed, PutBack, Seen, SettledOp,
     Undo,
@@ -67,16 +70,17 @@ pub trait Bin {
     fn take_back(&self, in_trash: &Path) -> io::Result<PathBuf>;
 }
 
-/// The trash the desktop's file managers share (`trash.rs`).
+/// The trash the desktop's file managers share (`linux/trash.rs`); on macOS, the system's
+/// Trash (`macos/trash.rs`).
 pub struct Trash;
 
 impl Bin for Trash {
     fn put(&self, path: &Path) -> io::Result<PathBuf> {
-        super::trash::trash(path).map(|trashed| trashed.in_trash)
+        trash::trash(path).map(|trashed| trashed.in_trash)
     }
 
     fn take_back(&self, in_trash: &Path) -> io::Result<PathBuf> {
-        super::trash::restore(in_trash)
+        trash::restore(in_trash)
     }
 }
 
@@ -628,7 +632,13 @@ impl<'a> Run<'a> {
             .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
             .open(target)
         {
-            Ok(folder) => keep_attributes(&folder, meta, self.rules.folder_mode),
+            Ok(folder) => {
+                #[cfg(target_os = "macos")]
+                if let Ok(from) = src.open(libc::O_RDONLY | libc::O_DIRECTORY) {
+                    keep_extended(&from, &folder);
+                }
+                keep_attributes(&folder, meta, self.rules.folder_mode);
+            }
             Err(error) => log::debug!("{} can't be opened: {error}", target.display()),
         }
         self.file_done();
@@ -657,6 +667,8 @@ impl<'a> Run<'a> {
         let (temp, mut to) = temp_file(folder)?;
         let written = self.copy_contents(&from, &mut to, meta.len());
         if written.is_ok() {
+            #[cfg(target_os = "macos")]
+            keep_extended(&from, &to);
             keep_attributes(&to, meta, self.rules.file_mode);
         }
         drop(to);
@@ -907,7 +919,7 @@ impl<'a> Run<'a> {
         if target == now {
             return Ok(());
         }
-        if fs::symlink_metadata(&target).is_ok() {
+        if fs::symlink_metadata(&target).is_ok() && !same_but_for_case(now, &target) {
             self.refuse(target);
             return Ok(());
         }
@@ -1078,6 +1090,18 @@ fn inside(folder: &Path, source: &Path) -> bool {
     real(folder).starts_with(real(source))
 }
 
+/// Whether `a` and `b` are one item whose name only differs in case, as on a disk that ignores
+/// it: the case then goes back with a rename, though the name seems taken.
+fn same_but_for_case(a: &Path, b: &Path) -> bool {
+    let lower = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase());
+    a.parent() == b.parent()
+        && lower(a) == lower(b)
+        && matches!(
+            (fs::symlink_metadata(a), fs::symlink_metadata(b)),
+            (Ok(a), Ok(b)) if (a.dev(), a.ino()) == (b.dev(), b.ino())
+        )
+}
+
 /// Whether `name` can name an item in a folder: not empty, not `.` or `..`, no `/` or NUL.
 fn valid_name(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\0'])
@@ -1148,8 +1172,12 @@ impl<'a> Src<'a> {
     /// What the item is (a link as a link).
     fn metadata(self) -> io::Result<Metadata> {
         match self.at {
+            #[cfg(target_os = "linux")]
             Some(_) => self.open(libc::O_PATH)?.metadata(),
-            None => fs::symlink_metadata(self.path),
+            // macOS has no `O_PATH`, and opening needs read permission: looked at by its path.
+            // What is opened or deleted after goes through the folder, and a folder is checked
+            // to be the one looked at ([`open_dir`]).
+            _ => fs::symlink_metadata(self.path),
         }
     }
 
@@ -1205,6 +1233,7 @@ fn another_file_system(parent: &File, dir: &File) -> bool {
 
 /// Whether the folder open as `dir` is where a file system is mounted (`statx`'s
 /// `STATX_ATTR_MOUNT_ROOT`, Linux 5.8). False where the kernel can't tell.
+#[cfg(target_os = "linux")]
 fn mount_root(dir: &File) -> bool {
     // SAFETY: `statx` is plain data; all zeros is a valid value, overwritten by the call.
     let mut stat: libc::statx = unsafe { std::mem::zeroed() };
@@ -1221,6 +1250,25 @@ fn mount_root(dir: &File) -> bool {
     };
     let flag = libc::STATX_ATTR_MOUNT_ROOT as u64;
     status == 0 && stat.stx_attributes_mask & flag != 0 && stat.stx_attributes & flag != 0
+}
+
+/// Whether the folder open as `dir` is where a file system is mounted: the system names it as
+/// its own mount point. False where it can't tell.
+#[cfg(target_os = "macos")]
+fn mount_root(dir: &File) -> bool {
+    let mut path = [0u8; libc::PATH_MAX as usize];
+    // SAFETY: `dir` is open for the call, and `F_GETPATH` writes at most `PATH_MAX` bytes.
+    let named = unsafe { libc::fcntl(dir.as_raw_fd(), libc::F_GETPATH, path.as_mut_ptr()) };
+    let mut stat = std::mem::MaybeUninit::<libc::statfs>::zeroed();
+    // SAFETY: `dir` is open for the call, and `stat` has room for what the system writes.
+    if named != 0 || unsafe { libc::fstatfs(dir.as_raw_fd(), stat.as_mut_ptr()) } != 0 {
+        return false;
+    }
+    // SAFETY: `fstatfs` returned 0, so it wrote the whole struct.
+    let stat = unsafe { stat.assume_init() };
+    // SAFETY: the system NUL-terminates the mount point inside the field.
+    let mounted_on = unsafe { CStr::from_ptr(stat.f_mntonname.as_ptr()) };
+    CStr::from_bytes_until_nul(&path).is_ok_and(|path| path == mounted_on)
 }
 
 /// A name in a folder for the C library.
@@ -1305,7 +1353,11 @@ fn names_in(dir: &File) -> io::Result<Vec<OsString>> {
     let mut names = Vec::new();
     let read = loop {
         // SAFETY: only gives the address of this thread's `errno`.
+        #[cfg(target_os = "linux")]
         let errno = unsafe { libc::__errno_location() };
+        // SAFETY: only gives the address of this thread's `errno`.
+        #[cfg(target_os = "macos")]
+        let errno = unsafe { libc::__error() };
         // SAFETY: that address is valid for this thread. Cleared, so the end of the folder (a
         // null entry, `errno` untouched) can be told from a failure.
         unsafe { *errno = 0 };
@@ -1341,6 +1393,10 @@ fn rename_into(from: &Path, to: &Path, replace: bool) -> io::Result<()> {
     let (from_c, to_c) = (c_path(from)?, c_path(to)?);
     // SAFETY: both are NUL-terminated paths that live through the call; they are absolute, so
     // `AT_FDCWD` changes nothing.
+    #[cfg(target_os = "macos")]
+    let renamed = unsafe { libc::renamex_np(from_c.as_ptr(), to_c.as_ptr(), libc::RENAME_EXCL) };
+    // SAFETY: as above.
+    #[cfg(target_os = "linux")]
     let renamed = unsafe {
         libc::renameat2(
             libc::AT_FDCWD,
@@ -1356,7 +1412,7 @@ fn rename_into(from: &Path, to: &Path, replace: bool) -> io::Result<()> {
     let error = io::Error::last_os_error();
     match error.raw_os_error() {
         // A file system without `RENAME_NOREPLACE` (some network and FUSE ones).
-        Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP) => {
+        Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP | libc::ENOTSUP) => {
             if fs::symlink_metadata(to).is_ok() {
                 return Err(io::Error::from_raw_os_error(libc::EEXIST));
             }
@@ -1430,15 +1486,83 @@ fn keep_attributes(file: &File, meta: &Metadata, mask: u32) {
     }
 }
 
+/// Gives `to` the extended attributes `from` has: Finder tags and comments, resource forks and
+/// the quarantine mark, which a copy of a downloaded program must keep for Gatekeeper to check
+/// it. A file system without them refuses: the copy stands without.
+// Attribute by attribute: `fcopyfile` takes regular files only, and folders have them too.
+#[cfg(target_os = "macos")]
+fn keep_extended(from: &File, to: &File) {
+    // SAFETY: with no buffer the call only says how many bytes the names take.
+    let size = unsafe { libc::flistxattr(from.as_raw_fd(), std::ptr::null_mut(), 0, 0) };
+    let Ok(size) = usize::try_from(size) else {
+        return;
+    };
+    let mut names = vec![0u8; size];
+    // SAFETY: the buffer has the length given.
+    let size =
+        unsafe { libc::flistxattr(from.as_raw_fd(), names.as_mut_ptr().cast(), names.len(), 0) };
+    names.truncate(usize::try_from(size).unwrap_or(0));
+    for name in names.split_inclusive(|&b| b == 0) {
+        let Ok(name) = CStr::from_bytes_with_nul(name) else {
+            continue;
+        };
+        if let Err(error) = keep_one(from, to, name) {
+            log::debug!("attribute {} not kept: {error}", name.to_string_lossy());
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn keep_one(from: &File, to: &File, name: &CStr) -> io::Result<()> {
+    let (from, to) = (from.as_raw_fd(), to.as_raw_fd());
+    // SAFETY: `name` is NUL-terminated; with no buffer the call only says the value's size.
+    let size = unsafe { libc::fgetxattr(from, name.as_ptr(), std::ptr::null_mut(), 0, 0, 0) };
+    let size = usize::try_from(size).map_err(|_negative| io::Error::last_os_error())?;
+    let mut value = vec![0u8; size];
+    // SAFETY: the buffer has the length given.
+    let size = unsafe {
+        libc::fgetxattr(
+            from,
+            name.as_ptr(),
+            value.as_mut_ptr().cast(),
+            value.len(),
+            0,
+            0,
+        )
+    };
+    let size = usize::try_from(size).map_err(|_negative| io::Error::last_os_error())?;
+    // SAFETY: as above, for the bytes read.
+    let set = unsafe { libc::fsetxattr(to, name.as_ptr(), value.as_ptr().cast(), size, 0, 0) };
+    if set == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
 /// Shares `from`'s blocks with `to` (Btrfs, XFS, bcachefs; a server's copy on some shares): no
 /// data is copied. False where the file system can't, or they are on two.
+#[cfg(target_os = "linux")]
 fn reflink(from: &File, to: &File) -> bool {
     // SAFETY: both descriptors are open for the call; `FICLONE` takes the source's descriptor as
     // its argument and changes nothing when it fails.
     unsafe { libc::ioctl(to.as_raw_fd(), libc::FICLONE, from.as_raw_fd()) == 0 }
 }
 
+/// No block sharing into an open file here: the contents are read and written.
+#[cfg(target_os = "macos")]
+fn reflink(_from: &File, _to: &File) -> bool {
+    false
+}
+
+/// No in-kernel copy of a range here: reading and writing does it ([`can_read_instead`]).
+#[cfg(target_os = "macos")]
+fn copy_range(_from: &File, _to: &File, _len: usize) -> io::Result<usize> {
+    Err(io::Error::from_raw_os_error(libc::ENOSYS))
+}
+
 /// One `copy_file_range` of up to `len` bytes, at both files' positions, which it moves on.
+#[cfg(target_os = "linux")]
 fn copy_range(from: &File, to: &File, len: usize) -> io::Result<usize> {
     // SAFETY: both descriptors are open for the call; null offsets use the files' own positions.
     let n = unsafe {
@@ -1469,7 +1593,11 @@ fn can_read_instead(error: &io::Error) -> bool {
 
 /// Tells the kernel `file` is read from start to end, so it reads further ahead.
 fn advise_sequential(file: &File) {
+    // macOS reads ahead of sequential reads by itself.
+    #[cfg(target_os = "macos")]
+    let _ = file;
     // SAFETY: the descriptor is open for the call; the advice only tunes read-ahead.
+    #[cfg(target_os = "linux")]
     let _ = unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_SEQUENTIAL) };
 }
 
@@ -1533,13 +1661,18 @@ fn percent_decode(text: &[u8]) -> Vec<u8> {
 /// A failure of `path` with `error`, with the system's text without its "(os error N)". A
 /// program file that can't be written because it runs names the programs running it, so the
 /// report can say which to close.
-pub(super) fn failure(path: PathBuf, error: &io::Error) -> ItemFailure {
+pub(crate) fn failure(path: PathBuf, error: &io::Error) -> ItemFailure {
     let text = error.to_string();
     let detail = text
         .rfind(" (os error")
         .map_or(text.as_str(), |at| text[..at].trim_end())
         .to_owned();
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(unused_mut, reason = "holders are Linux's")
+    )]
     let mut failure = ItemFailure::new(path, reason(error), detail);
+    #[cfg(target_os = "linux")]
     if error.raw_os_error() == Some(libc::ETXTBSY) {
         failure.holders = crate::linux::open_files::holders(&failure.path);
     }
@@ -1783,7 +1916,7 @@ mod tests {
             .arg("-rm")
             .arg(std::env::current_exe().unwrap())
             .args([
-                "linux::file_ops::tests::mounts_child",
+                "unix::file_ops::tests::mounts_child",
                 "--exact",
                 "--ignored",
                 "--test-threads",
@@ -1926,11 +2059,13 @@ mod tests {
         fs::create_dir(folder.join("d.x")).unwrap();
         fs::write(folder.join(".bashrc"), b"x").unwrap();
         let free = |name: &str, is_dir| free_name(folder, OsStr::new(name), is_dir);
-        assert_eq!(
-            free("a.txt", false),
-            "a (2).txt",
-            "names are case-sensitive"
-        );
+        // Names are case-sensitive on Linux; macOS' usual disks take `A (2).txt` for `a (2).txt`.
+        let numbers = if cfg!(target_os = "linux") {
+            [2, 3]
+        } else {
+            [3, 4]
+        };
+        assert_eq!(free("a.txt", false), *format!("a ({}).txt", numbers[0]));
         assert_eq!(free("d.x", true), "d.x (2)", "a folder has no extension");
         assert_eq!(free(".bashrc", false), ".bashrc (2)");
         assert_eq!(free("new.txt", false), "new.txt");
@@ -1940,8 +2075,9 @@ mod tests {
             let (result, _) = run(&copy(&[&a], folder), &progress(), &no_bin(), &words());
             assert!(result.is_ok(), "{result:?}");
         }
-        assert!(folder.join("a (2).txt").is_file());
-        assert!(folder.join("a (3).txt").is_file());
+        for n in numbers {
+            assert!(folder.join(format!("a ({n}).txt")).is_file());
+        }
     }
 
     #[test]

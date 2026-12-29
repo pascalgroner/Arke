@@ -241,7 +241,8 @@ pub trait Fs: Send + Sync + 'static {
     /// Whether names in `folder` match whatever their letter case, so that `a.txt` and `A.TXT`
     /// are one item there and a copy of one meets the other. The default is the system's rule:
     /// yes on Windows, no elsewhere. Asks the file system on Linux, where a FAT or exFAT disk, a
-    /// Windows share or a casefolded folder matches names that way.
+    /// Windows share or a casefolded folder matches names that way, and on macOS, where disks
+    /// usually do unless formatted as case-sensitive.
     fn folds_case(&self, folder: &Path) -> bool {
         let _ = folder;
         cfg!(windows)
@@ -530,6 +531,22 @@ impl Fs for RealFs {
             .then(|| listed.to_string_lossy().into_owned())
     }
 
+    #[cfg(target_os = "macos")]
+    fn listed_name(&self, path: &Path) -> Option<String> {
+        debug_assert_not_ui_thread("listed_name", path);
+        let asked = path.file_name()?.to_string_lossy();
+        let listed = crate::macfs::stored_name(path)?;
+        // Only a change of case counts: of a file with several hard links the system may answer
+        // with another of its names.
+        (listed != asked && listed.to_lowercase() == asked.to_lowercase()).then_some(listed)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn folds_case(&self, folder: &Path) -> bool {
+        debug_assert_not_ui_thread("folds_case", folder);
+        crate::macfs::folds_case(folder)
+    }
+
     #[cfg(target_os = "linux")]
     fn folds_case(&self, folder: &Path) -> bool {
         debug_assert_not_ui_thread("folds_case", folder);
@@ -678,6 +695,35 @@ fn forward(on_event: &WatchCallback, res: notify::Result<notify::Event>) {
     }
 }
 
+/// FSEvents names changed items by the resolved path (`/private/var/…` for `/var/…`, a linked
+/// folder's target): this puts them back under `path`, the name the folder is watched and shown
+/// by.
+#[cfg(target_os = "macos")]
+fn as_watched(path: &Path, on_event: Arc<WatchCallback>) -> Arc<WatchCallback> {
+    let Ok(real) = path.canonicalize() else {
+        return on_event;
+    };
+    if real == path {
+        return on_event;
+    }
+    let watched = path.to_path_buf();
+    Arc::new(Box::new(move |event| {
+        on_event(match event {
+            WatchEvent::Changed(paths) => WatchEvent::Changed(
+                paths
+                    .into_iter()
+                    .map(|changed| match changed.strip_prefix(&real) {
+                        Ok(rest) if rest.as_os_str().is_empty() => watched.clone(),
+                        Ok(rest) => watched.join(rest),
+                        Err(_) => changed,
+                    })
+                    .collect(),
+            ),
+            other => other,
+        });
+    }))
+}
+
 /// `ReadDirectoryChangesW` watcher that can report when its directory handle is closed.
 #[cfg(windows)]
 struct DirWatch {
@@ -772,6 +818,8 @@ fn arm_watcher(
     if mode == notify::RecursiveMode::Recursive {
         return crate::tree_watch::arm(path, on_event);
     }
+    #[cfg(target_os = "macos")]
+    let on_event = as_watched(path, on_event);
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         forward(&on_event, res);
     })

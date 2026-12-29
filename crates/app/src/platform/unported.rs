@@ -21,11 +21,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::platform::error::PlatformError;
 use crate::platform::types::OpProgress;
 
-#[cfg(not(target_os = "linux"))] // Ported: `linux/shell.rs`.
+// Ported: `linux/shell.rs`, `macos/shell.rs`.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub(crate) mod shell;
 pub(crate) mod sys;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub(crate) use shell::SystemShell;
 
 /// The files a drop or the clipboard stands for that aren't on disk yet: never read here

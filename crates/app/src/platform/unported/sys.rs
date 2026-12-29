@@ -919,3 +919,15 @@ pub(crate) const fn runs_with_dropped_files(_ext: &str) -> bool {
 pub(crate) fn registered_type_name(_ext: &str) -> Option<String> {
     None
 }
+
+/// Tests: sets a file's or folder's access and change times to `when`.
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn set_file_times(
+    path: &std::path::Path,
+    when: std::time::SystemTime,
+) -> std::io::Result<()> {
+    let times = std::fs::FileTimes::new()
+        .set_accessed(when)
+        .set_modified(when);
+    std::fs::File::open(path)?.set_times(times)
+}

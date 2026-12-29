@@ -20,7 +20,7 @@ pub mod file_chooser;
 pub mod file_details;
 pub mod file_manager;
 pub mod file_manager_service;
-pub mod file_ops;
+pub use crate::unix::file_ops;
 pub mod folder_handler;
 pub mod gettext;
 pub mod gvfs_devices;

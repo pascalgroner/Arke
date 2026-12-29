@@ -9,7 +9,7 @@
 mod admin;
 mod clipboard;
 mod drag_out;
-mod file_ops;
+use super::file_ops;
 pub(crate) mod http;
 mod icons;
 mod instance;

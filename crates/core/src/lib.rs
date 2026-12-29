@@ -132,6 +132,8 @@ pub mod index_service;
 pub mod journal;
 pub mod link;
 pub mod loader;
+#[cfg(target_os = "macos")]
+mod macfs;
 pub mod media_info;
 pub mod model;
 #[cfg(unix)]

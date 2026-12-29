@@ -33,6 +33,8 @@ pub mod http;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod locale;
+#[cfg(target_os = "macos")]
+pub mod macos;
 pub mod memory;
 pub mod menu_handler;
 pub mod op_summary;
@@ -43,6 +45,9 @@ pub mod takeover;
 pub mod terminal;
 pub mod tray;
 pub mod types;
+/// What Linux and macOS share; each names it as its own (`linux::file_ops`, `macos::file_ops`).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod unix;
 #[cfg(windows)]
 pub mod windows;
 

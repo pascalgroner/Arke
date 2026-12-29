@@ -204,8 +204,10 @@ it can't be used; the others take `wash` under the pointer and `wash_strong` whi
   `arke-notes`, `arke-remote`, `arke-platform`, and `arke-ui` with GPUI's Linux platform) and the app are also checked on
   Linux, so Windows-only code can't slip into shared code unnoticed. The app builds there on the
   platform layer's stand-ins (`platform/unported.rs`), which answer "unsupported"; its build
-  script stops on other systems unless `ARKE_UNPORTED=1` is set. On macOS that gives a window that
-  lists folders, but opening files, file operations, the file clipboard, drives, icons and HTTP
-  don't work, and there is no `arke-indexd`: a start for a port, not one. `./test-run.sh` builds
-  and starts it with settings of its own. The app is also checked for
+  script stops on other systems unless `ARKE_UNPORTED=1` is set. macOS has the first part of a
+  port: folder watching, opening, file operations with the Trash and undo, the file clipboard and
+  places (`arke-platform`'s `macos.rs` and the app's `platform/macos.rs`; the file engine is
+  Linux's, in `unix/file_ops.rs`). Icons, system menus, "Open with", the Trash's own view, HTTP
+  and `arke-indexd` are missing, shortcuts still use Ctrl rather than Cmd, and copies don't use
+  APFS clones. `./test-run.sh` builds and starts it with settings of its own. The app is also checked for
   browsers, which the website builds each release for.
