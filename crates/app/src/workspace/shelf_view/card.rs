@@ -798,7 +798,7 @@ impl Workspace {
         } else {
             is_double_click(clicks)
         };
-        if opens && !m.control && !m.shift && !m.alt {
+        if opens && !arke_ui::keys::primary(&m) && !m.shift && !m.alt {
             self.sidebar.update(cx, |s, _| s.shelf.on_release = None);
             self.open_from_shelf(path, window, cx);
             return;

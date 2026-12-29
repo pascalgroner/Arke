@@ -64,11 +64,12 @@ impl<'a> Wanted<'a> {
         let mut entries = Vec::new();
         let mut twins = Vec::new();
         for (item, to) in items {
+            let folds = folds_case(to);
             let mut pending = vec![(*item, to.clone())];
             while let Some((id, to)) = pending.pop() {
                 let mut taken = HashSet::new();
                 for child in tree.children(id) {
-                    let name = own_name(&tree.node(child), &mut taken);
+                    let name = own_name(&tree.node(child), &mut taken, folds);
                     pending.push((child, to.join(name)));
                 }
                 let Some(entry) = tree.entry(id) else {
@@ -164,11 +165,27 @@ impl Twin {
     }
 }
 
+/// Whether names at `to`, which may not be there yet, match whatever their case: always on
+/// Windows, on macOS unless the disk tells case apart.
+fn folds_case(to: &Path) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let there = to.ancestors().find(|folder| folder.exists());
+        there.is_some_and(crate::macfs::folds_case)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = to;
+        cfg!(windows)
+    }
+}
+
 /// The name of `node` in a folder on the disk that has `taken` already: an archive can hold names
-/// side by side that are one on Windows (`A.txt` and `a.txt`), and none may get lost.
-fn own_name(node: &ArchiveNode<'_>, taken: &mut HashSet<String>) -> String {
+/// side by side that are one on a disk that ignores case (`folds`: `A.txt` and `a.txt`), and none
+/// may get lost.
+fn own_name(node: &ArchiveNode<'_>, taken: &mut HashSet<String>, folds: bool) -> String {
     let fold = |name: &str| {
-        if cfg!(windows) {
+        if folds {
             name.to_lowercase()
         } else {
             name.to_owned()

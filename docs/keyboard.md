@@ -13,6 +13,22 @@ the part of the window you are in. It is written to be read with a screen reader
   under the screen reader cursor) does the same. That is how a screen reader opens menus and
   dropdowns, and expands or collapses sections in Settings.
 
+## On macOS
+
+The macOS port isn't finished (see the architecture guide). Where this guide says **Ctrl**, press
+**Cmd**, and for **Alt**, press **Option**. These differ:
+
+- Ctrl stays for switching tabs (Ctrl+Tab, Ctrl+Page Up and Page Down), for Ctrl+Space, for Ctrl
+  with the arrow keys, Home and End, and for Ctrl+Shift with a digit: macOS uses those Cmd keys
+  itself.
+- **Cmd+Backspace** moves the selection to the Trash, **Option+Cmd+Backspace** deletes it for good.
+  Cmd+D does not delete.
+- **Cmd+Shift+.** shows and hides hidden files, as in Finder.
+- **Cmd+Q** quits.
+- In a text box, Option with the arrow keys or Backspace works by word, and Cmd with Left or Right
+  goes to the start or end of the line.
+- Holding **Cmd** while clicking adds to the selection or opens a folder in a new tab.
+
 ## Screen readers
 
 Arke exposes its window through Windows UI Automation, which is what Narrator and NVDA use (JAWS

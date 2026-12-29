@@ -126,7 +126,12 @@ pub(super) fn recycle_events<E: InteractiveElement + StatefulInteractiveElement>
     .on_mouse_down(
         MouseButton::Middle,
         sidebar.on_window(|this, e: &MouseDownEvent, window, cx| {
-            this.open_page_in_background(PageKind::Recycle, e.modifiers.control, window, cx);
+            this.open_page_in_background(
+                PageKind::Recycle,
+                arke_ui::keys::primary(&e.modifiers),
+                window,
+                cx,
+            );
         }),
     )
     .on_mouse_down(
@@ -383,7 +388,7 @@ impl Sidebar {
             .on_mouse_down(
                 MouseButton::Middle,
                 self.on_window(|this, e: &MouseDownEvent, window, cx| {
-                    let ctrl = e.modifiers.control;
+                    let ctrl = arke_ui::keys::primary(&e.modifiers);
                     this.open_page_in_background(PageKind::Settings, ctrl, window, cx);
                 }),
             );

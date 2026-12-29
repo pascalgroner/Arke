@@ -1049,7 +1049,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let ks = &event.keystroke;
-        if !ks.modifiers.control || ks.modifiers.alt || ks.modifiers.shift {
+        if !arke_ui::keys::primary(&ks.modifiers) || ks.modifiers.alt || ks.modifiers.shift {
             return;
         }
         let Ok(n) = ks.key.parse::<usize>() else {
@@ -1137,7 +1137,7 @@ impl Workspace {
             return;
         }
         let at = self.end_of_tabs();
-        self.open_folder_tab(path, at, modifiers.control, window, cx);
+        self.open_folder_tab(path, at, arke_ui::keys::primary(&modifiers), window, cx);
     }
 
     /// A favorite that is a file (#348): opened with its program, as a double-click in the list
@@ -1171,7 +1171,7 @@ impl Workspace {
         if self.open_favorite_file(&path, cx) {
             return;
         }
-        if modifiers.control {
+        if arke_ui::keys::primary(&modifiers) {
             let at = self.end_of_tabs();
             self.open_folder_tab(path, at, modifiers.shift, window, cx);
         } else {

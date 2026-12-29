@@ -1250,7 +1250,7 @@ impl HomePage {
                         if let Some(parent) = parent.clone() {
                             cx.emit(HomeEvent::OpenInNewTab {
                                 path: parent,
-                                activate: e.modifiers.control,
+                                activate: arke_ui::keys::primary(&e.modifiers),
                             });
                         }
                     }),
@@ -1306,10 +1306,12 @@ impl HomePage {
         el.on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
             // Ctrl: a new tab, in front with Shift too, as a link in a browser (#291).
             match &ctrl_tab {
-                Some(path) if e.modifiers().control => cx.emit(HomeEvent::OpenInNewTab {
-                    path: path.clone(),
-                    activate: e.modifiers().shift,
-                }),
+                Some(path) if arke_ui::keys::primary(&e.modifiers()) => {
+                    cx.emit(HomeEvent::OpenInNewTab {
+                        path: path.clone(),
+                        activate: e.modifiers().shift,
+                    })
+                }
                 _ if recent_click_opens(crate::prefs::single_click(), e.click_count()) => {
                     cx.emit(event.clone());
                 }
@@ -1326,7 +1328,7 @@ impl HomePage {
                 cx.listener(move |_, e: &MouseDownEvent, _, cx| {
                     cx.emit(HomeEvent::OpenInNewTab {
                         path: path.clone(),
-                        activate: e.modifiers.control,
+                        activate: arke_ui::keys::primary(&e.modifiers),
                     });
                 }),
             )

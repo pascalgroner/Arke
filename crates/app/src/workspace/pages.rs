@@ -548,7 +548,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if !modifiers.control {
+        if !arke_ui::keys::primary(&modifiers) {
             return false;
         }
         self.open_page_in_background(kind, modifiers.shift, window, cx);

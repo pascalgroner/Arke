@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms under section 7 of the license: see NOTICE.
 
-//! [`Shell`] on macOS. System menus, icons, "Open with" and the Trash's own view aren't ported:
+//! [`Shell`] on macOS. System menus and the Trash's own view aren't ported:
 //! what the trait answers by default (nothing found, or unsupported) stays.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use arke_platform::macos::{clipboard, system};
+use arke_platform::macos::{apps, clipboard, icons, system};
 
 use crate::shell::{
     ClipboardFiles, FileOp, KnownFolder, OpOutcome, OpProgress, Place, PlaceKind, SettledOp, Shell,
-    ShellError, ShellMenu, Undo, WindowRef,
+    ShellError, ShellMenu, SystemIcon, TypeApp, Undo, WindowRef,
 };
 
 /// macOS, as the file view asks of it.
@@ -50,6 +50,19 @@ fn folder_places(home: &Path) -> Vec<Place> {
         }
     }
     places
+}
+
+/// Where the user's folder `known` is.
+fn known_path(home: &Path, known: KnownFolder) -> PathBuf {
+    match known {
+        KnownFolder::Profile => home.to_path_buf(),
+        KnownFolder::Desktop => home.join("Desktop"),
+        KnownFolder::Downloads => home.join("Downloads"),
+        KnownFolder::Documents => home.join("Documents"),
+        KnownFolder::Pictures => home.join("Pictures"),
+        KnownFolder::Music => home.join("Music"),
+        KnownFolder::Videos => home.join("Movies"),
+    }
 }
 
 /// The startup disk, then what is mounted in `/Volumes`, as drives.
@@ -220,8 +233,86 @@ impl Shell for SystemShell {
         Ok(clipboard::set_text(&clipboard::general(), text)?)
     }
 
-    fn file_icon(&self, _path: &Path, _size: u32) -> Option<arke_core::thumbs::Thumbnail> {
-        None
+    fn default_app(&self, path: &Path) -> Option<String> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        apps::default_for(path).map(|app| app.name)
+    }
+
+    fn type_apps(&self, path: &Path, icon_px: u32) -> Vec<TypeApp> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        apps::for_file(path)
+            .into_iter()
+            .map(|app| TypeApp {
+                icon: icons::of_path(&app.path, icon_px),
+                id: app.path.to_string_lossy().into_owned(),
+                name: app.name,
+            })
+            .collect()
+    }
+
+    fn open_with_type_app(
+        &self,
+        path: &Path,
+        id: &str,
+        _sort: Option<arke_core::SortSpec>,
+    ) -> Result<bool, ShellError> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        // Only an app the system lists for the file, as the menu offered it.
+        let Some(app) = apps::for_file(path)
+            .into_iter()
+            .find(|app| app.path == Path::new(id))
+        else {
+            return Ok(false);
+        };
+        system::open_with(&app.path, &[path.to_path_buf()])?;
+        Ok(true)
+    }
+
+    fn choose_app(&self, path: &Path, _owner: Option<WindowRef>) -> Result<(), ShellError> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        if let Some(app) = apps::choose()? {
+            system::open_with(&app, &[path.to_path_buf()])?;
+        }
+        Ok(())
+    }
+
+    fn run_with_files(&self, program: &Path, files: &[PathBuf]) -> Result<(), ShellError> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        if program
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+        {
+            system::open_with(program, files)?;
+        } else {
+            // Waited for on a thread of its own, so it leaves no dead process behind.
+            let mut child = std::process::Command::new(program).args(files).spawn()?;
+            std::thread::spawn(move || child.wait());
+        }
+        Ok(())
+    }
+
+    fn file_icon(&self, path: &Path, size: u32) -> Option<arke_core::thumbs::Thumbnail> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        icons::of_path(path, size)
+    }
+
+    fn type_icon(&self, ext: &str, px: u32) -> Option<arke_core::thumbs::Thumbnail> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        icons::of_type(ext, px)
+    }
+
+    fn system_icon(&self, of: &SystemIcon, px: u32) -> Option<arke_core::thumbs::Thumbnail> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        match of {
+            SystemIcon::Folder => icons::of_type("public.folder", px),
+            SystemIcon::Known(known) => {
+                let home = arke_platform::paths::home();
+                icons::of_path(&known_path(&home, *known), px)
+            }
+            SystemIcon::Type(ext) if ext.is_empty() => icons::of_type("public.data", px),
+            SystemIcon::Type(ext) => icons::of_type(ext, px),
+            SystemIcon::Drive(root) => icons::of_path(root, px),
+        }
     }
 
     fn shell_menu(

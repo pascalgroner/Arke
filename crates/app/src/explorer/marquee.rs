@@ -162,7 +162,7 @@ impl Explorer {
         if self.columns_active() && event.position.x < self.marquee_origin().x {
             return;
         }
-        let additive = event.modifiers.control;
+        let additive = arke_ui::keys::primary(&event.modifiers);
         // Click on empty space clears the selection, like Explorer.
         let base = if self.search.mode {
             self.search_marquee_base(additive)
@@ -206,7 +206,7 @@ impl Explorer {
         if selected || is_double_click(event.click_count) || !self.marquee_allowed() || !blank() {
             return None;
         }
-        Some(if event.modifiers.control {
+        Some(if arke_ui::keys::primary(&event.modifiers) {
             self.selection.names().cloned().collect()
         } else {
             Vec::new()

@@ -869,7 +869,7 @@ impl PreviewPane {
                         if !this.props.look_open {
                             return false;
                         }
-                        if e.modifiers.control {
+                        if arke_ui::keys::primary(&e.modifiers) {
                             this.look_zoom_wheel(e.position, wheel_notches(delta.y, line), scale, cx);
                             return true;
                         }

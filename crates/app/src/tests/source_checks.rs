@@ -1617,6 +1617,14 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "the keys shown in menu rows, each kept once as a text; never drawn itself",
     ),
     (
+        "platform/macos/sys.rs POINTS",
+        "the mount points, read again after two seconds; never drawn",
+    ),
+    (
+        "commands.rs MADE",
+        "the default keys as macOS has them, made once and never changed",
+    ),
+    (
         "platform/windows/overlay_host.rs PROGRAMS",
         "the programs that mark files and their helper processes, found once; their marks reach \
          the views through each tab's `program_marks`",

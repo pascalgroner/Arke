@@ -714,6 +714,15 @@ impl MediaKey {
     /// view) it is still asked at the icon's size ([`Self::with_icon_px`]), not the thumbnail's: it
     /// is drawn in the same box as the plain folders beside it (#1249).
     fn folder_icon(path: PathBuf, entry: &Entry) -> Option<Self> {
+        if is_app_bundle(entry) {
+            return Some(Self {
+                path,
+                modified: entry.modified,
+                size: 0,
+                kind: MediaKind::SystemIcon,
+                px: 0,
+            });
+        }
         (crate::localized::may_have_name(entry.attributes) && !entry.is_cloud_placeholder())
             .then_some(Self {
                 path,
@@ -731,6 +740,7 @@ impl MediaKey {
     pub(crate) fn shows_pictures(entry: &Entry) -> bool {
         entry.kind == arke_core::EntryKind::Dir
             && !system_look::is_on()
+            && !is_app_bundle(entry)
             && !entry.is_cloud_placeholder()
             && !crate::localized::may_have_name(entry.attributes)
     }
@@ -1075,6 +1085,15 @@ pub(crate) struct Favorite<'a> {
     pub(crate) file: bool,
     /// The picture the user chose as its icon ([`chosen`]).
     pub(crate) chose: Option<PathBuf>,
+}
+
+/// A macOS app: a folder that is shown as one item, with the app's own icon.
+fn is_app_bundle(entry: &Entry) -> bool {
+    cfg!(target_os = "macos")
+        && entry.kind == arke_core::EntryKind::Dir
+        && Path::new(&*entry.name)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"))
 }
 
 /// The look of the folder `dir`, its icon at `px`, as its `desktop.ini` says (#274, #915);
@@ -3418,5 +3437,24 @@ mod shell_fallback_tests {
     fn an_archive_waits_for_a_registered_provider() {
         // No lookup has answered yet in a test, so no provider is known.
         assert_eq!(route("comic.zip", 1000, 0, true), None);
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod bundle_icon_tests {
+    use arke_core::{Entry, EntryKind};
+
+    use super::*;
+
+    /// An app is a folder that Finder shows with the app's own icon.
+    #[test]
+    fn an_app_bundle_has_its_own_icon() {
+        let folder = |name: &str| Entry::new(name, EntryKind::Dir, 0, None, 0);
+        let dir = Path::new("/Applications");
+        let key = MediaKey::for_entry(dir, &folder("Notes.app"), false).unwrap();
+        assert!(matches!(key.kind, MediaKind::SystemIcon));
+        assert_eq!(key.path, dir.join("Notes.app"));
+        assert!(MediaKey::for_entry(dir, &folder("Utilities"), false).is_none());
+        assert!(!MediaKey::shows_pictures(&folder("Notes.app")));
     }
 }

@@ -1066,7 +1066,7 @@ impl Sidebar {
             self.on_window(|this, e: &MouseDownEvent, window, cx| {
                 this.open_page_in_background(
                     super::pages::PageKind::Home,
-                    e.modifiers.control,
+                    arke_ui::keys::primary(&e.modifiers),
                     window,
                     cx,
                 );

@@ -404,13 +404,13 @@ pub(crate) fn network_drive_roots() -> Vec<PathBuf> {
 }
 
 /// Where file systems are mounted: not known here, so no folder gets thumbnails.
-#[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))] // Ported: `linux/sys.rs`, `macos/sys.rs`.
 pub(crate) fn mount_points() -> Vec<PathBuf> {
     Vec::new()
 }
 
 /// The mount point `path` is on: not known here, so a drag copies between any two folders.
-#[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))] // Ported: `linux/sys.rs`, `macos/sys.rs`.
 pub(crate) fn mount_point_of(_path: &Path) -> Option<PathBuf> {
     None
 }

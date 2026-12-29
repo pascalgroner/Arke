@@ -373,12 +373,17 @@ impl RecycleBin {
         let blank = !self.selection.contains(now)
             && !is_double_click(event.click_count)
             && (crate::touch_hold::swiped(cx) || self.press_on_blank(row, event.position, window));
-        let base = blank.then(|| self.marquee_base(m.control));
+        let base = blank.then(|| self.marquee_base(arke_ui::keys::primary(&m)));
         self.on_release = press_selection(&mut self.selection, &keys, row, m, event.click_count)
             .map(|then| (Arc::clone(now), then));
         self.cursor = Some(row);
         if let Some(base) = base {
-            self.start_marquee(event.position, base, m.control, Some(Arc::clone(now)));
+            self.start_marquee(
+                event.position,
+                base,
+                arke_ui::keys::primary(&m),
+                Some(Arc::clone(now)),
+            );
         }
         self.notice = None;
         cx.notify();

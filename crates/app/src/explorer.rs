@@ -347,10 +347,14 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", Escape, list),
         KeyBinding::new("enter", OpenSelected, list),
         // Only while Quick Look is open; otherwise they pass on.
-        KeyBinding::new("ctrl-=", LookZoomIn, list),
-        KeyBinding::new("ctrl--", LookZoomOut, list),
-        KeyBinding::new("ctrl-0", LookZoomReset, list),
-        KeyBinding::new("ctrl-shift-enter", LookOpenWith, list),
+        KeyBinding::new(arke_ui::keys::native("ctrl-="), LookZoomIn, list),
+        KeyBinding::new(arke_ui::keys::native("ctrl--"), LookZoomOut, list),
+        KeyBinding::new(arke_ui::keys::native("ctrl-0"), LookZoomReset, list),
+        KeyBinding::new(
+            arke_ui::keys::native("ctrl-shift-enter"),
+            LookOpenWith,
+            list,
+        ),
         // Down in the filter box moves focus to the list.
         KeyBinding::new("down", SelectNext, Some("FilterBar")),
     ]);

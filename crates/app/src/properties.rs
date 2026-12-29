@@ -88,7 +88,11 @@ const EST_GAP: f32 = 14.;
 pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", CloseProperties, Some(CONTEXT)),
-        KeyBinding::new("ctrl-w", CloseProperties, Some(CONTEXT)),
+        KeyBinding::new(
+            arke_ui::keys::native("ctrl-w"),
+            CloseProperties,
+            Some(CONTEXT),
+        ),
         KeyBinding::new("tab", NextControl, Some(CONTEXT)),
         KeyBinding::new("shift-tab", PrevControl, Some(CONTEXT)),
     ]);

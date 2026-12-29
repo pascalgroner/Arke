@@ -61,11 +61,18 @@ mod library {
 
     pub(super) struct Library(*mut c_void);
 
+    /// The system library: macOS always has it, Linux wherever Subversion is.
+    const NAME: &std::ffi::CStr = if cfg!(target_os = "macos") {
+        c"libsqlite3.dylib"
+    } else {
+        c"libsqlite3.so.0"
+    };
+
     impl Library {
         pub(super) fn load() -> Option<Self> {
             // SAFETY: a plain load of a system library by its versioned name. Never closed: the
             // functions live for the rest of the process.
-            let library = unsafe { libc::dlopen(c"libsqlite3.so.0".as_ptr(), libc::RTLD_NOW) };
+            let library = unsafe { libc::dlopen(NAME.as_ptr(), libc::RTLD_NOW) };
             (!library.is_null()).then_some(Self(library))
         }
 

@@ -2185,10 +2185,12 @@ mod tests {
     fn type_texts_are_frozen_per_sort() {
         rust_i18n::set_locale("en");
         let f = |name: &str| Entry::new(name, EntryKind::File, 1, None, 0);
-        let v = vec![f("b.bak"), f("a.dwg")];
+        let v = vec![f("b.bak"), f("a.zzr")];
+        // Named as having none, so a lookup another test started never answers over ours.
+        crate::format::set_type_name("zzr", None);
         let spec = SortSpec::by(SortColumn::Type, true, false);
         let types = TypeKeys::for_entries(&spec, &v);
-        crate::format::set_type_name("dwg", Some("AutoCAD Drawing"));
+        crate::format::set_type_name("zzr", Some("AutoCAD Drawing"));
         assert_eq!(spec.compare_with(&v[0], &v[1], &types), Ordering::Less);
         assert_eq!(spec.compare(&v[0], &v[1]), Ordering::Greater, "fresh texts");
     }
@@ -2199,7 +2201,13 @@ mod tests {
     #[test]
     fn sorting_while_type_names_arrive_is_a_total_order() {
         rust_i18n::set_locale("en");
-        crate::format::start_type_names(|ext| Some(format!("Kind {ext}")), || {});
+        // A thread of its own stands for the lookup, which another test may have started with
+        // another source.
+        let name = |n: usize| {
+            let ext = format!("x{n:03}");
+            crate::format::set_type_name(&ext, Some(&format!("Kind {ext}")));
+        };
+        let arriving = std::thread::spawn(move || (0..400).for_each(name));
         let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
         let mut next = || {
             seed ^= seed << 13;
@@ -2223,14 +2231,16 @@ mod tests {
             let mut v = base.clone();
             spec.sort(&mut v);
         }
-        // Wait until every name is in, then the order must follow them.
+        arriving.join().unwrap();
+        // The order must follow the names once they are all in.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while (0..400).any(|n| {
+        while let Some(missing) = (0..400).find(|n| {
             let probe = Entry::new(format!("f.x{n:03}"), EntryKind::File, 1, None, 0);
             crate::format::type_label(&probe) != format!("Kind x{n:03}")
         }) {
             assert!(std::time::Instant::now() < deadline, "names never arrived");
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            // A lookup another test started may have answered after us.
+            name(missing);
         }
         let mut v = base;
         spec.sort(&mut v);
@@ -2244,6 +2254,8 @@ mod tests {
     /// it ("AutoCAD Drawing" before "BAK File"); until then the built-in "DWG File" is used.
     #[test]
     fn type_sort_follows_system_type_names() {
+        // Named as having none, so a lookup another test started never answers over ours.
+        crate::format::set_type_name("dwg", None);
         rust_i18n::set_locale("en");
         let f = |name: &str| Entry::new(name, EntryKind::File, 1, None, 0);
         let mut v = vec![f("b.bak"), f("a.dwg")];

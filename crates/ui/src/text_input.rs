@@ -11,6 +11,7 @@
 //! the composition range, which the platform layer (IMM32 / TSF on Windows) uses to place the
 //! candidate window.
 
+use crate::keys::native;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -108,27 +109,27 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-left", SelectLeft, ctx),
         KeyBinding::new("shift-right", SelectRight, ctx),
         // By word, as in a Windows edit box (#219).
-        KeyBinding::new("ctrl-left", WordLeft, ctx),
-        KeyBinding::new("ctrl-right", WordRight, ctx),
-        KeyBinding::new("ctrl-shift-left", SelectWordLeft, ctx),
-        KeyBinding::new("ctrl-shift-right", SelectWordRight, ctx),
-        KeyBinding::new("ctrl-backspace", DeleteWordLeft, ctx),
-        KeyBinding::new("ctrl-delete", DeleteWordRight, ctx),
+        KeyBinding::new(native("ctrl-left"), WordLeft, ctx),
+        KeyBinding::new(native("ctrl-right"), WordRight, ctx),
+        KeyBinding::new(native("ctrl-shift-left"), SelectWordLeft, ctx),
+        KeyBinding::new(native("ctrl-shift-right"), SelectWordRight, ctx),
+        KeyBinding::new(native("ctrl-backspace"), DeleteWordLeft, ctx),
+        KeyBinding::new(native("ctrl-delete"), DeleteWordRight, ctx),
         KeyBinding::new("shift-home", SelectHome, ctx),
         KeyBinding::new("shift-end", SelectEnd, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
-        KeyBinding::new("ctrl-v", Paste, ctx),
+        KeyBinding::new(native("ctrl-a"), SelectAll, ctx),
+        KeyBinding::new(native("ctrl-v"), Paste, ctx),
         // The same plain-text paste, for a mouse button mapped to it (Xshell style, #428).
-        KeyBinding::new("ctrl-shift-v", Paste, ctx),
-        KeyBinding::new("ctrl-c", Copy, ctx),
-        KeyBinding::new("ctrl-x", Cut, ctx),
+        KeyBinding::new(native("ctrl-shift-v"), Paste, ctx),
+        KeyBinding::new(native("ctrl-c"), Copy, ctx),
+        KeyBinding::new(native("ctrl-x"), Cut, ctx),
         // The older keys of a Windows edit box (#1425).
         KeyBinding::new("shift-insert", Paste, ctx),
-        KeyBinding::new("ctrl-insert", Copy, ctx),
+        KeyBinding::new(native("ctrl-insert"), Copy, ctx),
         // Also with nothing selected: past the box it is the list's key, which deletes files for
         // good (#2742).
         KeyBinding::new("shift-delete", Cut, ctx),
-        KeyBinding::new("ctrl-z", Undo, ctx),
+        KeyBinding::new(native("ctrl-z"), Undo, ctx),
         KeyBinding::new("home", Home, ctx),
         KeyBinding::new("end", End, ctx),
         KeyBinding::new("enter", Confirm, ctx),
@@ -144,6 +145,22 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-up", SelectUp, ctx),
         KeyBinding::new("shift-down", SelectDown, ctx),
     ]);
+    // macOS moves by word with Option (Control with an arrow is Mission Control's) and to the
+    // line's ends with Command.
+    if crate::keys::MAC {
+        cx.bind_keys([
+            KeyBinding::new("alt-left", WordLeft, ctx),
+            KeyBinding::new("alt-right", WordRight, ctx),
+            KeyBinding::new("alt-shift-left", SelectWordLeft, ctx),
+            KeyBinding::new("alt-shift-right", SelectWordRight, ctx),
+            KeyBinding::new("alt-backspace", DeleteWordLeft, ctx),
+            KeyBinding::new("alt-delete", DeleteWordRight, ctx),
+            KeyBinding::new("cmd-left", Home, ctx),
+            KeyBinding::new("cmd-right", End, ctx),
+            KeyBinding::new("cmd-shift-left", SelectHome, ctx),
+            KeyBinding::new("cmd-shift-right", SelectEnd, ctx),
+        ]);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

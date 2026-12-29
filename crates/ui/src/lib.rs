@@ -29,6 +29,7 @@ pub mod chrome;
 pub mod components;
 pub mod file_art;
 pub mod keynav;
+pub mod keys;
 #[cfg(target_os = "linux")]
 mod linux_popup;
 pub mod motion;

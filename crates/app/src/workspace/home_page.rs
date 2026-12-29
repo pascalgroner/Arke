@@ -125,7 +125,7 @@ impl super::sidebar::Sidebar {
             .on_mouse_down(
                 gpui::MouseButton::Middle,
                 self.on_window(|this, e: &gpui::MouseDownEvent, window, cx| {
-                    this.open_page_in_background(super::pages::PageKind::Home, e.modifiers.control, window, cx);
+                    this.open_page_in_background(super::pages::PageKind::Home, arke_ui::keys::primary(&e.modifiers), window, cx);
                 }),
             )
             .on_mouse_down(

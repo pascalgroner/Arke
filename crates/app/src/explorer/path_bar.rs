@@ -2008,7 +2008,7 @@ fn crumb_piece(
             move |this, e: &ClickEvent, _, cx| {
                 cx.stop_propagation();
                 // Ctrl: a new tab (in front with Shift too), as a link in a browser (#291).
-                if e.modifiers().control {
+                if arke_ui::keys::primary(&e.modifiers()) {
                     cx.emit(super::ExplorerEvent::OpenInNewTab {
                         path: target.clone(),
                         activate: e.modifiers().shift,
@@ -2024,7 +2024,7 @@ fn crumb_piece(
                 cx.stop_propagation();
                 cx.emit(super::ExplorerEvent::OpenInNewTab {
                     path: target.clone(),
-                    activate: e.modifiers.control,
+                    activate: arke_ui::keys::primary(&e.modifiers),
                 });
             }),
         )

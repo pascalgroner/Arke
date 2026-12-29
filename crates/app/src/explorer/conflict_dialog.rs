@@ -84,9 +84,9 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("1", ConflictKeepBoth, at),
         KeyBinding::new("2", ConflictReplace, at),
         KeyBinding::new("3", ConflictSkip, at),
-        KeyBinding::new("ctrl-1", ConflictKeepBothAll, at),
-        KeyBinding::new("ctrl-2", ConflictReplaceAll, at),
-        KeyBinding::new("ctrl-3", ConflictSkipAll, at),
+        KeyBinding::new(arke_ui::keys::native("ctrl-1"), ConflictKeepBothAll, at),
+        KeyBinding::new(arke_ui::keys::native("ctrl-2"), ConflictReplaceAll, at),
+        KeyBinding::new(arke_ui::keys::native("ctrl-3"), ConflictSkipAll, at),
     ]);
 }
 

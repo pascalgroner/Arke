@@ -205,7 +205,8 @@ fn items_go_each_to_its_own_path() {
     }
 }
 
-/// Two names that are one on Windows are two files in the archive, and both come out.
+/// Two names that are one on a disk that ignores case (Windows, and macOS unless formatted to tell
+/// case apart) are two files in the archive, and both come out.
 #[test]
 fn names_that_differ_in_case_both_come_out() {
     let sb = Sandbox::new("take-to-case");
@@ -218,7 +219,11 @@ fn names_that_differ_in_case_both_come_out() {
     let options = opts(&cancel, &|_| {});
     let summary = extract_to(&path, &tree, &items, &|_| {}, &options).unwrap();
     assert_eq!((summary.files, summary.skipped_existing), (2, 0));
-    let second = if cfg!(windows) { "a (2).txt" } else { "a.txt" };
+    #[cfg(target_os = "macos")]
+    let folds = crate::macfs::folds_case(&sb.0);
+    #[cfg(not(target_os = "macos"))]
+    let folds = cfg!(windows);
+    let second = if folds { "a (2).txt" } else { "a.txt" };
     assert_eq!(found(&dest), ["A.txt", second]);
     assert_eq!(fs::read(dest.join(second)).unwrap(), b"lower");
 }

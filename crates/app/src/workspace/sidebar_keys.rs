@@ -94,7 +94,7 @@ pub(crate) fn bind_keys(cx: &mut gpui::App) {
         gpui::KeyBinding::new("space", SidebarToggle, sidebar),
         gpui::KeyBinding::new("shift-up", SidebarExtendUp, sidebar),
         gpui::KeyBinding::new("shift-down", SidebarExtendDown, sidebar),
-        gpui::KeyBinding::new("ctrl-a", SidebarSelectAll, sidebar),
+        gpui::KeyBinding::new(arke_ui::keys::native("ctrl-a"), SidebarSelectAll, sidebar),
         gpui::KeyBinding::new("delete", SidebarTakeOff, sidebar),
         gpui::KeyBinding::new("escape", SidebarLeave, sidebar),
         gpui::KeyBinding::new("shift-f10", SidebarMenu, sidebar),

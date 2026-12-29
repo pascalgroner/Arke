@@ -7,7 +7,7 @@
 use std::ffi::{CString, OsStr};
 use std::io;
 use std::os::unix::ffi::OsStrExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -38,6 +38,15 @@ fn absolute(path: &Path) -> io::Result<&OsStr> {
 /// Opens `path` with its default application.
 pub fn open(path: &Path) -> io::Result<()> {
     open_command(&[absolute(path)?])
+}
+
+/// Opens `files` with the app at `app`.
+pub fn open_with(app: &Path, files: &[PathBuf]) -> io::Result<()> {
+    let mut args = vec![OsStr::new("-a"), absolute(app)?];
+    for file in files {
+        args.push(absolute(file)?);
+    }
+    open_command(&args)
 }
 
 /// Shows `path` in Finder, selected in its folder.
@@ -100,6 +109,37 @@ pub fn is_local(path: &Path) -> bool {
     statfs(path).is_some_and(|stat| stat.f_flags & libc::MNT_LOCAL.cast_unsigned() != 0)
 }
 
+/// Where file systems are mounted, from the mount table. Asks no disk or server, but reads it
+/// afresh each time: background thread.
+pub fn mount_points() -> Vec<PathBuf> {
+    // SAFETY: with no buffer, it only says how many there are.
+    let count = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    let Ok(count) = usize::try_from(count) else {
+        return Vec::new();
+    };
+    // Room for a few that are mounted meanwhile.
+    let room = count + 4;
+    let mut table: Vec<libc::statfs> = Vec::with_capacity(room);
+    let Ok(bytes) = libc::c_int::try_from(room * size_of::<libc::statfs>()) else {
+        return Vec::new();
+    };
+    // SAFETY: `table` has room for `bytes` bytes of entries.
+    let written = unsafe { libc::getfsstat(table.as_mut_ptr(), bytes, libc::MNT_NOWAIT) };
+    let Ok(written) = usize::try_from(written) else {
+        return Vec::new();
+    };
+    // SAFETY: the system wrote that many whole entries, no more than there is room for.
+    unsafe { table.set_len(written.min(room)) };
+    table
+        .iter()
+        .map(|mount| {
+            // SAFETY: the name is NUL-terminated within its array.
+            let name = unsafe { std::ffi::CStr::from_ptr(mount.f_mntonname.as_ptr()) };
+            PathBuf::from(OsStr::from_bytes(name.to_bytes()))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,5 +154,12 @@ mod tests {
             open(Path::new("relative")).unwrap_err().kind(),
             io::ErrorKind::InvalidInput
         );
+    }
+
+    #[test]
+    fn the_mount_points_hold_the_startup_disk() {
+        let points = mount_points();
+        assert!(points.contains(&PathBuf::from("/")), "{points:?}");
+        assert!(points.iter().all(|p| p.is_absolute()));
     }
 }

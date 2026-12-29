@@ -598,7 +598,7 @@ impl Layout<'_> {
         let tips = Rc::clone(&targets);
         let linked = InteractiveText::new(id, styled)
             .on_click(link_ranges, move |ix, window, cx| {
-                if window.modifiers().control
+                if arke_ui::keys::primary(&window.modifiers())
                     && let Some(url) = targets.get(ix)
                 {
                     open_link(url, cx);

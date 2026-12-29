@@ -416,10 +416,11 @@ mod tests {
     #[test]
     fn type_label_decides_between_table_windows_and_fallback() {
         rust_i18n::set_locale("en");
-        assert_eq!(type_label(&file("a.dwg")), "DWG File");
-        set_type_name("dwg", Some("AutoCAD Drawing"));
+        // Extensions no other test names: the table of names is one for all of them.
+        assert_eq!(type_label(&file("a.zzf")), "ZZF File");
+        set_type_name("zzq", Some("AutoCAD Drawing"));
         set_type_name("txt", Some("Something Else"));
-        assert_eq!(type_label(&file("a.dwg")), "AutoCAD Drawing");
+        assert_eq!(type_label(&file("a.zzq")), "AutoCAD Drawing");
         assert_eq!(
             type_label(&file("a.txt")),
             "Text Document",
@@ -492,25 +493,25 @@ mod tests {
         start_type_names(
             move |ext| {
                 let _ = asked_tx.send((ext.to_owned(), std::thread::current().id() != caller));
-                Some("AutoCAD Drawing".to_owned())
+                (ext == "lkq").then(|| "Looked Up".to_owned())
             },
             move || {
                 let _ = changed_tx.send(());
             },
         );
         let before = type_names_version();
-        assert_eq!(type_label(&file("a.dwg")), "DWG File");
+        assert_eq!(type_label(&file("a.lkq")), "LKQ File");
         changed_rx
             .recv_timeout(std::time::Duration::from_secs(10))
             .unwrap();
-        assert_eq!(type_label(&file("c.dwg")), "AutoCAD Drawing");
+        assert_eq!(type_label(&file("c.lkq")), "Looked Up");
         assert_ne!(type_names_version(), before);
-        // Other tests may have made the built-in table asked too; only dwg is of interest.
+        // Other tests may have made the built-in table asked too; only lkq is of interest.
         let asked: Vec<_> = asked_rx
             .try_iter()
-            .filter(|(ext, _)| ext == "dwg")
+            .filter(|(ext, _)| ext == "lkq")
             .collect();
-        assert_eq!(asked, [("dwg".to_owned(), true)]);
+        assert_eq!(asked, [("lkq".to_owned(), true)]);
     }
 
     #[test]

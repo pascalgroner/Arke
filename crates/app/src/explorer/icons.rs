@@ -520,7 +520,7 @@ pub(crate) trait ZoomList: Sized + 'static {
                 });
                 window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture
-                        || !e.modifiers.control
+                        || !arke_ui::keys::primary(&e.modifiers)
                         || e.modifiers.alt
                         || e.modifiers.shift
                         || !hitbox.contains(&e.position)

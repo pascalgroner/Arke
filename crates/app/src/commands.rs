@@ -15,6 +15,7 @@
 //! Keys of text boxes are bound deeper than any command, so they keep working whatever is
 //! assigned.
 
+use arke_ui::keys;
 use std::collections::BTreeMap;
 
 use gpui::{
@@ -84,8 +85,29 @@ const PREV_STOP_DEFAULTS: &[&str] = &[
 /// Command palette rows for recently run commands.
 const RECENT_MAX: usize = 8;
 
-/// The system the keys are spelled for (Arke runs on Windows only).
-const OS: OperatingSystem = OperatingSystem::Windows;
+/// The system the keys are spelled for: macOS', or Windows' everywhere else.
+const OS: OperatingSystem = if keys::MAC {
+    OperatingSystem::Mac
+} else {
+    OperatingSystem::Windows
+};
+
+/// Commands whose keys on macOS aren't their Windows ones with Command for Control: a Mac
+/// keyboard has no forward Delete, Command+D is Finder's Duplicate, Command+H hides the program,
+/// and a shifted `.` arrives as `>`.
+fn mac_keys(id: &str) -> Option<&'static [&'static str]> {
+    Some(match id {
+        "delete" => &["cmd-backspace", "delete"],
+        "delete_permanently" => &["alt-cmd-backspace", "shift-delete"],
+        "toggle_hidden" => &["cmd->"],
+        "quit" => &["cmd-q"],
+        _ => return None,
+    })
+}
+
+/// The default keys as macOS has them: each command's list is made once, so what leaks is a few
+/// short keys.
+static MADE: parking_lot::Mutex<BTreeMap<&str, &[&str]>> = parking_lot::Mutex::new(BTreeMap::new());
 
 pub(crate) struct Command {
     /// Stable name, stored in settings.
@@ -162,9 +184,23 @@ impl Command {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) const fn default_keys(&self) -> &'static [&'static str] {
-        self.keys
+    /// The keys the command has until the user changes them, as this system has them.
+    pub(crate) fn default_keys(&self) -> &'static [&'static str] {
+        if !keys::MAC {
+            return self.keys;
+        }
+        MADE.lock().entry(self.id).or_insert_with(|| {
+            let made = self.keys_on_macos().into_iter();
+            Box::leak(made.map(|k| &*Box::leak(k.into_boxed_str())).collect())
+        })
+    }
+
+    /// [`Self::default_keys`] as macOS has them, on any system.
+    fn keys_on_macos(&self) -> Vec<String> {
+        match mac_keys(self.id) {
+            Some(own) => own.iter().map(|k| (*k).to_owned()).collect(),
+            None => self.keys.iter().map(|k| keys::mac_key(k)).collect(),
+        }
     }
 
     #[cfg(test)]
@@ -175,7 +211,7 @@ impl Command {
     /// Every key bound for the command while the user hasn't changed it, with where.
     #[cfg(test)]
     pub(crate) fn default_bindings(&self) -> Vec<(&'static str, &'static str)> {
-        let keys = (self.keys.iter()).flat_map(|key| [Some(*key), with_alt_gr(key)]);
+        let keys = (self.default_keys().iter()).flat_map(|key| [Some(*key), with_alt_gr(key)]);
         keys.flatten()
             .flat_map(|key| self.default_contexts.iter().map(move |at| (key, *at)))
             .chain(self.also.iter().copied())
@@ -710,7 +746,9 @@ pub(crate) type Overrides = BTreeMap<String, Vec<String>>;
 pub(crate) fn keys_of(command: &Command, overrides: &Overrides) -> Vec<String> {
     match overrides.get(command.id) {
         Some(keys) => keys.clone(),
-        None => command.keys.iter().map(|k| (*k).to_owned()).collect(),
+        None => (command.default_keys().iter())
+            .map(|k| (*k).to_owned())
+            .collect(),
     }
 }
 
@@ -796,8 +834,8 @@ fn display_with(chord: &str, map: impl FnOnce(Keystroke) -> KeybindingKeystroke)
     let m = *key.modifiers();
     for (on, name) in [
         (m.control, "Ctrl+"),
-        (m.alt, "Alt+"),
-        (m.platform, "Win+"),
+        (m.alt, if keys::MAC { "Option+" } else { "Alt+" }),
+        (m.platform, if keys::MAC { "Cmd+" } else { "Win+" }),
         (m.shift, "Shift+"),
     ] {
         if on {
@@ -920,7 +958,7 @@ pub(crate) fn taken_defaults(id: &str, overrides: &Overrides) -> Vec<(String, &'
         return Vec::new();
     };
     command
-        .keys
+        .default_keys()
         .iter()
         .filter_map(|key| {
             let chord = canonical(key)?;
@@ -952,7 +990,7 @@ fn set(overrides: &mut Overrides, command: &Command, keys: Vec<String>) {
     if keys
         .iter()
         .map(String::as_str)
-        .eq(command.keys.iter().copied())
+        .eq(command.default_keys().iter().copied())
     {
         overrides.remove(command.id);
     } else {
@@ -1043,7 +1081,7 @@ fn rebuild(overrides: &Overrides, cx: &mut App) {
             bind(command, &keys, command.contexts, &mut changed, cx);
         } else {
             let places = command.default_contexts;
-            bind(command, command.keys, places, &mut bindings, cx);
+            bind(command, command.default_keys(), places, &mut bindings, cx);
         }
         for (key, place) in command.also {
             // Backspace goes up in the list unless it was given to something else (#881 #891).
@@ -1183,6 +1221,41 @@ mod global_tests {
             assert!(assignable_to(global, &key(pressed)), "{pressed}");
         }
         assert!(assignable_to(global, &key("ctrl-alt-.")));
+    }
+
+    #[test]
+    fn no_key_is_the_macos_default_of_two_commands_in_one_place() {
+        let mut seen = std::collections::BTreeMap::new();
+        for command in COMMANDS {
+            for key in command.keys_on_macos() {
+                for context in command.default_contexts {
+                    let other = seen.insert((*context, key.clone()), command.id);
+                    assert_eq!(other, None, "{key} in {context}: {}", command.id);
+                }
+            }
+        }
+    }
+
+    /// Mac keyboards have no forward Delete, and Command+D is Finder's Duplicate.
+    #[test]
+    fn macos_has_keys_of_its_own_where_command_is_not_enough() {
+        assert_eq!(mac_keys("delete"), Some(&["cmd-backspace", "delete"][..]));
+        assert_eq!(
+            mac_keys("delete_permanently"),
+            Some(&["alt-cmd-backspace", "shift-delete"][..])
+        );
+        assert_eq!(mac_keys("toggle_hidden"), Some(&["cmd->"][..]));
+        assert_eq!(mac_keys("quit"), Some(&["cmd-q"][..]));
+        assert_eq!(mac_keys("copy"), None);
+        for id in ["delete", "delete_permanently", "toggle_hidden", "quit"] {
+            assert!(find(id).is_some(), "{id}");
+            for key in mac_keys(id).unwrap() {
+                let parsed = Keystroke::parse_with_os(key, OperatingSystem::Mac);
+                assert!(parsed.is_ok(), "{key}");
+            }
+        }
+        let dot = Keystroke::parse_with_os("cmd->", OperatingSystem::Mac).unwrap();
+        assert_eq!((dot.key.as_str(), dot.modifiers.platform), (">", true));
     }
 }
 

@@ -45,8 +45,8 @@ pub(crate) fn press_selection(
 ) -> Option<OnRelease> {
     let in_selection = list.get(ix).is_some_and(|e| selection.contains(&e.name));
     if m.shift {
-        selection.extend_to(list, ix, m.control);
-    } else if m.control {
+        selection.extend_to(list, ix, arke_ui::keys::primary(&m));
+    } else if arke_ui::keys::primary(&m) {
         // Ctrl+double-click opens a folder in a new tab: its second click leaves the item
         // selected, whether the first one selected it or (already selected) unselected it.
         if !in_selection {
@@ -961,7 +961,7 @@ impl Explorer {
             && list_was_focused
             && event.click_count == 1
             && !event.first_mouse
-            && !(m.control || m.shift || m.alt || m.platform)
+            && !(arke_ui::keys::primary(&m) || m.shift || m.alt || m.platform)
             && self.renaming.is_none()
             && !crate::prefs::single_click()
             && let Some(name) = self.hover_key(ix)
@@ -986,7 +986,7 @@ impl Explorer {
         // don't open again here: the second click would land on whatever is under the cursor in
         // the new folder. Only the even clicks of a quick run are double-clicks.
         if is_double_click(event.click_count)
-            && !m.control
+            && !arke_ui::keys::primary(&m)
             && !m.shift
             && !crate::prefs::single_click()
         {
@@ -1005,11 +1005,11 @@ impl Explorer {
         }
         // Ctrl+double-click on a folder: a new tab, in the background; with Shift too, in front, as
         // Ctrl+click on a link in a browser (#291). Ctrl+click alone selects, as in File Explorer.
-        if is_double_click(event.click_count) && m.control {
+        if is_double_click(event.click_count) && arke_ui::keys::primary(&m) {
             self.open_row_in_tab(ix, m.shift, cx);
         }
         if let Some(base) = marquee_base {
-            self.start_marquee(event.position, base, m.control, Some(ix));
+            self.start_marquee(event.position, base, arke_ui::keys::primary(&m), Some(ix));
         }
         cx.notify();
     }
@@ -1076,7 +1076,7 @@ impl Explorer {
         let previous = self.press.last_open.take();
         if crate::prefs::single_click()
             && m.alt
-            && !m.control
+            && !arke_ui::keys::primary(&m)
             && !m.shift
             && self.renaming.is_none()
         {
@@ -1090,7 +1090,11 @@ impl Explorer {
             }
             return true;
         }
-        if !crate::prefs::single_click() || m.control || m.shift || m.alt || self.renaming.is_some()
+        if !crate::prefs::single_click()
+            || arke_ui::keys::primary(&m)
+            || m.shift
+            || m.alt
+            || self.renaming.is_some()
         {
             return false;
         }

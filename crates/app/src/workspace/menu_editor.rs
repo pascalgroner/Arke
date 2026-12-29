@@ -108,7 +108,11 @@ pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("delete", HideOrShow, row),
         KeyBinding::new("space", HideOrShow, row),
-        KeyBinding::new("ctrl-z", UndoMenuChange, Some(PAGE_CONTEXT)),
+        KeyBinding::new(
+            arke_ui::keys::native("ctrl-z"),
+            UndoMenuChange,
+            Some(PAGE_CONTEXT),
+        ),
         KeyBinding::new("right", EnterGroup, row),
         KeyBinding::new("enter", PressRow, row),
         KeyBinding::new("left", LeaveGroup, row),

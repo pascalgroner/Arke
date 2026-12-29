@@ -1164,7 +1164,7 @@ impl Explorer {
                     return;
                 };
                 // Ctrl adds to the existing selection.
-                let mut names: Vec<std::sync::Arc<str>> = if event.modifiers().control {
+                let mut names: Vec<std::sync::Arc<str>> = if arke_ui::keys::primary(&event.modifiers()) {
                     this.selection.names().cloned().collect()
                 } else {
                     Vec::new()

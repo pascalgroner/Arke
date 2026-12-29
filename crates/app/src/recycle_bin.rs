@@ -126,7 +126,11 @@ pub(crate) fn bind_keys(cx: &mut App) {
     bind_steps(ITEMS_CONTEXT, cx);
     cx.bind_keys([
         KeyBinding::new("escape", RecycleClose, Some(ITEMS_CONTEXT)),
-        KeyBinding::new("ctrl-x", RecycleCut, Some(ITEMS_CONTEXT)),
+        KeyBinding::new(
+            arke_ui::keys::native("ctrl-x"),
+            RecycleCut,
+            Some(ITEMS_CONTEXT),
+        ),
         KeyBinding::new("f5", RecycleReload, Some(CONTEXT)),
         KeyBinding::new("enter", RecycleConfirm, Some(ITEMS_CONTEXT)),
         // The item's menu from the keyboard, as in the file list (#795).
@@ -1082,7 +1086,7 @@ impl RecycleBin {
         if std::mem::take(&mut self.row_pressed) || self.ask.is_some() {
             return;
         }
-        let keep = event.modifiers.control;
+        let keep = arke_ui::keys::primary(&event.modifiers);
         if !keep {
             self.unselect();
         }

@@ -5,7 +5,9 @@
 //! The macOS layer: file operations (the engine Linux uses, `unix/file_ops.rs`), the system's
 //! Trash, the clipboard, and what else the file view asks of the system.
 
+pub mod apps;
 pub mod clipboard;
+pub mod icons;
 pub use crate::unix::file_ops;
 pub mod system;
 pub mod trash;

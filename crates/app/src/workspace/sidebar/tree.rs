@@ -764,7 +764,7 @@ impl Sidebar {
                             path: open.to_path_buf(),
                             modifiers: e.modifiers(),
                         }),
-                        2 if !leaf && !e.modifiers().control => {
+                        2 if !leaf && !arke_ui::keys::primary(&e.modifiers()) => {
                             cx.emit(SidebarEvent::ToggleFolder {
                                 path: open.to_path_buf(),
                                 favorite,

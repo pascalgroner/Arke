@@ -74,8 +74,16 @@ pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         // Ctrl+Z inside a text input undoes the typing (`text_input.rs`), not a file operation; Ctrl+Y
         // redoes nothing there either.
-        KeyBinding::new("ctrl-y", gpui::NoAction, Some("TextInput")),
-        KeyBinding::new("ctrl-shift-z", gpui::NoAction, Some("TextInput")),
+        KeyBinding::new(
+            arke_ui::keys::native("ctrl-y"),
+            gpui::NoAction,
+            Some("TextInput"),
+        ),
+        KeyBinding::new(
+            arke_ui::keys::native("ctrl-shift-z"),
+            gpui::NoAction,
+            Some("TextInput"),
+        ),
         // In the rename box they go on to the next or previous item as in File Explorer, instead of
         // the list's Tab, which switches panes (#310).
         KeyBinding::new("tab", RenameNext, Some("RenameBox")),
