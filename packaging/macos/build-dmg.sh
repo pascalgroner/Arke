@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Builds Arke.app and a signed disk image for macOS into target/macos/:
+#   packaging/macos/build-dmg.sh
+# Universal (Apple silicon and Intel) when both Rust targets are installed, else this Mac's.
+# Signs with MACOS_SIGN_IDENTITY, or the keychain's Developer ID Application certificate.
+# With MACOS_NOTARY_PROFILE (xcrun notarytool store-credentials) Apple also notarises both.
+# MACOS_BUNDLE_ID sets the app's ID. A published build needs its own name, logo and ID
+# (TRADEMARK.md); the defaults here are for builds that stay with you.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+target=${CARGO_TARGET_DIR:-$PWD/target}
+out=$target/macos
+app=$out/Arke.app
+bundle_id=${MACOS_BUNDLE_ID:-local.arke.macos}
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+
+identity=${MACOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
+  grep -m1 'Developer ID Application' | cut -d'"' -f2 || true)}
+[ -n "$identity" ] || { echo "no Developer ID Application certificate in the keychain" >&2; exit 1; }
+
+installed=$(rustup target list --installed)
+binaries=()
+for arch in aarch64-apple-darwin x86_64-apple-darwin; do
+  grep -qx "$arch" <<<"$installed" || continue
+  ARKE_UNPORTED=1 cargo build --release --locked -p arke-app --bin arke --target "$arch"
+  binaries+=("$target/$arch/release/arke")
+done
+[ ${#binaries[@]} -gt 0 ] || { echo "no macOS Rust target installed" >&2; exit 1; }
+
+rm -rf "$out"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/icon.iconset"
+lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/arke"
+
+for size in 16 32 128 256 512; do
+  rsvg-convert -w $size -h $size crates/app/assets/brand/arke.svg -o "$out/icon.iconset/icon_${size}x$size.png"
+  rsvg-convert -w $((size * 2)) -h $((size * 2)) crates/app/assets/brand/arke.svg \
+    -o "$out/icon.iconset/icon_${size}x$size@2x.png"
+done
+iconutil -c icns "$out/icon.iconset" -o "$app/Contents/Resources/arke.icns"
+
+cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$app/Contents/Resources/"
+
+cat >"$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Arke</string>
+  <key>CFBundleDisplayName</key><string>Arke</string>
+  <key>CFBundleIdentifier</key><string>$bundle_id</string>
+  <key>CFBundleExecutable</key><string>arke</string>
+  <key>CFBundleIconFile</key><string>arke</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Koimsurai. AGPL-3.0. Modified version.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Arke shows and manages the files in this folder.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Arke shows and manages the files in this folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Arke shows and manages the files in this folder.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Arke shows and manages the files on this disk.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Arke shows and manages the files on this share.</string>
+</dict>
+</plist>
+PLIST
+plutil -lint "$app/Contents/Info.plist"
+
+notarise() {
+  xcrun notarytool submit "$1" --keychain-profile "$MACOS_NOTARY_PROFILE" --wait | tee "$out/notary.log"
+  grep -q 'status: Accepted' "$out/notary.log"
+}
+
+codesign --force --options runtime --timestamp --sign "$identity" "$app"
+codesign --verify --strict "$app"
+if [ -n "${MACOS_NOTARY_PROFILE:-}" ]; then
+  ditto -c -k --keepParent "$app" "$out/notarise.zip"
+  notarise "$out/notarise.zip"
+  xcrun stapler staple "$app" # Before it goes into the disk image.
+  rm "$out/notarise.zip"
+fi
+
+dmg=$out/Arke-$version-macos.dmg
+mkdir -p "$out/stage"
+ditto "$app" "$out/stage/Arke.app"
+ln -sfn /Applications "$out/stage/Applications"
+hdiutil create -quiet -volname Arke -srcfolder "$out/stage" -ov -format UDZO "$dmg"
+codesign --force --timestamp --sign "$identity" "$dmg"
+if [ -n "${MACOS_NOTARY_PROFILE:-}" ]; then
+  notarise "$dmg"
+  xcrun stapler staple "$dmg"
+else
+  echo "not notarised: set MACOS_NOTARY_PROFILE before giving the files to anyone"
+fi
+rm -rf "$out/stage" "$out/icon.iconset" "$out/notary.log"
+shasum -a 256 "$dmg"
+echo "done: $dmg ($(lipo -archs "$app/Contents/MacOS/arke"))"
