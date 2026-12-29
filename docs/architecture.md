@@ -204,5 +204,8 @@ it can't be used; the others take `wash` under the pointer and `wash_strong` whi
   `arke-notes`, `arke-remote`, `arke-platform`, and `arke-ui` with GPUI's Linux platform) and the app are also checked on
   Linux, so Windows-only code can't slip into shared code unnoticed. The app builds there on the
   platform layer's stand-ins (`platform/unported.rs`), which answer "unsupported"; its build
-  script stops on other systems unless `ARKE_UNPORTED=1` is set. The app is also checked for
+  script stops on other systems unless `ARKE_UNPORTED=1` is set. On macOS that gives a window that
+  lists folders, but opening files, file operations, the file clipboard, drives, icons and HTTP
+  don't work, and there is no `arke-indexd`: a start for a port, not one. `./test-run.sh` builds
+  and starts it with settings of its own. The app is also checked for
   browsers, which the website builds each release for.

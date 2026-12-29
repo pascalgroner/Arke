@@ -58,6 +58,11 @@ gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 # The whole-computer search service (`arke --indexd`), as on Windows.
 arke-indexd.workspace = true
 
+# GPUI's macOS platform, for trying the unfinished port (`ARKE_UNPORTED=1`, `test-run.sh`): text
+# through Core Text, and shaders compiled at start, so Xcode's Metal Toolchain isn't needed.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { workspace = true, features = ["font-kit", "runtime_shaders"] }
+
 # Arke is Windows-only for now; on other targets build.rs stops with a clear message instead of
 # these failing to build (#57).
 [target.'cfg(windows)'.dependencies]

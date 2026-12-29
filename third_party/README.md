@@ -31,8 +31,8 @@ index and caches it in `target/gpui-upstream/`. Line endings are compared as LF,
 | `export [--per-file]` | Writes the patches from the copies. Existing patches keep their order and description and are rewritten as what they change in the copy's version; changes no patch has go into a new last patch, `NNNN-unsorted.patch`. With no patches yet, or `--per-file`, one patch per changed file. |
 | `apply <version> [--force]` | Builds the pristine `<version>` plus the patches in `target/gpui-upstream/work/`, reports each patch as applied, merged (3-way), already upstream or conflicting, and only then swaps the copy in (the old one goes to `target/gpui-upstream/backup/`). With a conflict it replaces nothing, unless `--force` puts the result with its conflict markers in place. |
 
-Each takes `--crate gpui-pre`, `--crate gpui-pre-windows`, `--crate gpui-pre-linux` or
-`--crate gpui-pre-wgpu` for one crate, and `--root <dir>` to work on the `third_party` folder in `<dir>` instead of the
+Each takes `--crate gpui-pre`, `--crate gpui-pre-windows`, `--crate gpui-pre-linux`,
+`--crate gpui-pre-wgpu` or `--crate gpui-pre-apple` for one crate, and `--root <dir>` to work on the `third_party` folder in `<dir>` instead of the
 workspace's.
 
 To change GPUI:
@@ -201,6 +201,17 @@ for:
   bold text in one came out regular. That is the desktop's own font on Ubuntu (Ubuntu Sans) and
   Fedora (Cantarell). A weight its axis reaches is now loaded once as its own font, shaped at
   that weight by cosmic-text and drawn with swash at it.
+
+## gpui-pre-apple 0.3.14
+
+Zed's Metal renderer crate (Apache-2.0), which draws GPUI's windows on macOS, unchanged except
+for:
+
+- The atlas traits as gpui-pre has them (`src/metal_atlas.rs` `remove_where`, `texture_bytes`,
+  `AtlasBackend::insert`'s `is_image`): the crate doesn't build against Arke's gpui-pre without.
+  `is_image` is ignored: images still share pages with glyphs here, unlike under gpui-pre-windows
+  and gpui-pre-wgpu, so a page is only freed once the glyphs on it are gone too. Drop this once
+  upstream has zed-industries/zed#67659.
 
 ## gpui-pre-windows 0.3.14
 

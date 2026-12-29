@@ -1,0 +1,47 @@
+The atlas traits as Arke's gpui-pre has them (zed#67659): remove_where, texture_bytes and the
+is_image argument, which is ignored here (images still share pages with glyphs).
+
+diff --git a/src/metal_atlas.rs b/src/metal_atlas.rs
+index 8bb14d607951c63fd3a67d9994366d59d1b33f44..c46a8e1055f42e41576a7202d0073b8060c21ca6 100644
+--- a/src/metal_atlas.rs
++++ b/src/metal_atlas.rs
+@@ -58,12 +58,21 @@ impl PlatformAtlas for MetalAtlas {
+     fn remove(&self, key: &AtlasKey) {
+         self.0.lock().remove(key);
+     }
++
++    fn remove_where(&self, predicate: &mut dyn FnMut(&AtlasKey) -> bool) {
++        self.0.lock().remove_where(predicate);
++    }
++
++    fn texture_bytes(&self, texture_id: AtlasTextureId) -> usize {
++        self.0.lock().backend.texture_bytes(texture_id)
++    }
+ }
+ 
+ impl AtlasBackend for MetalAtlasTextures {
+     fn insert(
+         &mut self,
+         kind: AtlasTextureKind,
++        _is_image: bool,
+         size: Size<DevicePixels>,
+         bytes: &[u8],
+     ) -> Result<AtlasTile> {
+@@ -76,6 +85,17 @@ impl AtlasBackend for MetalAtlasTextures {
+         Ok(tile)
+     }
+ 
++    fn texture_bytes(&self, id: AtlasTextureId) -> usize {
++        let bytes_per_pixel = match id.kind {
++            AtlasTextureKind::Monochrome => 1,
++            AtlasTextureKind::Polychrome => 4,
++            AtlasTextureKind::Subpixel => unreachable!(),
++        };
++        self.texture(id).map_or(0, |texture| {
++            texture.metal_texture.width() * texture.metal_texture.height() * bytes_per_pixel
++        })
++    }
++
+     fn remove(&mut self, tile: AtlasTile) {
+         let id = tile.texture_id;
+ 
