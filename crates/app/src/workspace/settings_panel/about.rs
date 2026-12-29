@@ -16,9 +16,11 @@ use crate::assets::Icon;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 
-/// What Arke is, under its name: a file explorer for Windows, or for Linux.
+/// What Arke is, under its name: a file explorer for Windows, for macOS or for Linux.
 const TAGLINE: &str = if cfg!(windows) {
     "settings.about_tagline"
+} else if cfg!(target_os = "macos") {
+    "settings.about_tagline_macos"
 } else {
     "settings.about_tagline_linux"
 };

@@ -127,6 +127,7 @@ mod layout;
 mod legacy_tools;
 mod localized;
 mod low_memory;
+mod mac_menu;
 mod media;
 mod media_budget;
 mod menu_entries;
@@ -638,6 +639,7 @@ fn app_main(mut args: Args) {
         );
         // Keys, with the shortcuts changed in Settings
         commands::init(&store, cx);
+        mac_menu::init(&store, cx);
         // Per-folder views, next to the settings file; benchmarks keep them in memory only
         folder_views::FolderViewStore::init(
             if bench.is_some() {

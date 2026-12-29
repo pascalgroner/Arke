@@ -1092,6 +1092,7 @@ fn rebuild(overrides: &Overrides, cx: &mut App) {
     }
     // Last, so a key the user chose wins over one bound in the same place.
     bindings.append(&mut changed);
+    bindings.splice(0..0, crate::mac_menu::bindings());
     cx.bind_keys(bindings);
 }
 

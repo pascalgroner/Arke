@@ -674,7 +674,9 @@ impl Sidebar {
         // Nothing left in the row but the mark (every button hidden or in the panes' bars): it
         // isn't drawn, so no empty strip stays above the sections (#937). The window is still
         // moved by the panes' bars.
-        if buttons.is_empty() && toggle.is_none() {
+        // On macOS the row stays: the window's buttons are in it.
+        let lights = crate::chrome::lights_width();
+        if buttons.is_empty() && toggle.is_none() && lights.is_none() {
             return None;
         }
         Some(
@@ -693,8 +695,11 @@ impl Sidebar {
                         .h_full()
                         .flex()
                         .items_center()
-                        .pl(theme::s_12())
-                        .child(crate::brand::sidebar_mark()),
+                        .map(|d| match lights {
+                            // The buttons sit where the mark would be.
+                            Some(width) => d.w(width).flex_none(),
+                            None => d.pl(theme::s_12()).child(crate::brand::sidebar_mark()),
+                        }),
                 )
                 .children(buttons)
                 .child(
@@ -712,7 +717,10 @@ impl Sidebar {
     /// first (it is in the menus too), then Refresh (F5), then Forward.
     fn fitting(mut here: Vec<(crate::layout::Item, bool)>) -> Vec<(crate::layout::Item, bool)> {
         use crate::layout::Item;
-        let mark = theme::s_4() + theme::icon() + theme::s_8() + theme::s_2();
+        let mark = crate::chrome::lights_width().map_or_else(
+            || theme::s_4() + theme::icon() + theme::s_8() + theme::s_2(),
+            |width| width - theme::s_12() + theme::s_2(),
+        );
         let toggle = theme::s_2() + theme::h_ctl() + theme::s_8();
         let room = theme::sidebar_full_width() - theme::s_12() - mark - toggle;
         let button = theme::h_ctl() + theme::s_2();
@@ -863,12 +871,15 @@ impl Sidebar {
             + usize::from(!horizontal)
             + foot.len();
         let rules = usize::from(!horizontal && above_tabs) + usize::from(!below.is_empty());
-        let fixed = fixed_h(toggle, buttons, rules);
+        // macOS: a row under the window's buttons, before the column's own.
+        let under_lights = crate::chrome::lights_width().map(|_| theme::h_bar());
+        let fixed = fixed_h(toggle, buttons, rules) + under_lights.unwrap_or_default();
         let [places_kept, below_kept, workspaces_kept, tabs_kept] = kept_in_view(
             window.viewport_size().height - fixed,
             [places.len(), below.len(), workspaces.len(), tabs.len()],
         );
         self.rail_column(cx)
+            .children(under_lights.map(|height| div().h(height).flex_none()))
             // The toggle sits where the title row is; hidden (#948), the row goes with it, and
             // Ctrl+B or resting the pointer here expands the sidebar.
             .when(toggle, |d| {

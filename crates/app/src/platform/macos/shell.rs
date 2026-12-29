@@ -81,6 +81,8 @@ fn drive_places() -> Vec<Place> {
         .filter_map(Result::ok)
         // The startup disk is there too, as a link to `/`.
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        // Hidden mounts, such as Time Machine's, aren't drives, as in the Finder.
+        .filter(|entry| !entry.file_name().as_encoded_bytes().starts_with(b"."))
         .map(|entry| {
             let path = entry.path();
             let remote = !system::is_local(&path);

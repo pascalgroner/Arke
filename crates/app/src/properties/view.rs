@@ -326,6 +326,7 @@ impl Properties {
                     .min_w_0()
                     .h_full()
                     .px(theme::s_16())
+                    .when_some(crate::chrome::lights_width(), Styled::pl)
                     .flex()
                     .items_center()
                     .gap(theme::s_8())

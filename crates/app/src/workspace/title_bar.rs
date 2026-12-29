@@ -354,8 +354,9 @@ impl Workspace {
             .flex_none()
             .items_center()
             .gap(theme::s_4())
-            // After the window's gap before the paper (`theme::sidebar_width`).
-            .pl(theme::s_8())
+            // After the window's gap before the paper (`theme::sidebar_width`), or macOS'
+            // window buttons.
+            .pl(crate::chrome::lights_width().unwrap_or_else(theme::s_8))
             .child(crate::brand::sidebar_mark())
             .child(
                 crate::components::IconButton::new(

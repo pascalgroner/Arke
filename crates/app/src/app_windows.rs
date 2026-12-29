@@ -586,7 +586,7 @@ fn open_workspace_window(
             titlebar: Some(TitlebarOptions {
                 title: Some("Arke".into()),
                 appears_transparent: true,
-                ..Default::default()
+                traffic_light_position: crate::chrome::lights_at(theme::h_bar()),
             }),
             window_decorations: Some(crate::chrome::DECORATIONS),
             focus: start.focus,

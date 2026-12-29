@@ -32,8 +32,15 @@ pub mod keynav;
 pub mod keys;
 #[cfg(target_os = "linux")]
 mod linux_popup;
+#[cfg(target_os = "macos")]
+mod mac_popup;
 pub mod motion;
-#[cfg(not(any(windows, target_os = "linux", target_family = "wasm")))]
+#[cfg(not(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_family = "wasm"
+)))]
 mod other_popup;
 pub mod place_art;
 pub mod popup;
@@ -51,7 +58,14 @@ mod win_popup;
 // What popups ask of the system, by the same names on each.
 #[cfg(target_os = "linux")]
 use linux_popup as os_popup;
-#[cfg(not(any(windows, target_os = "linux", target_family = "wasm")))]
+#[cfg(target_os = "macos")]
+use mac_popup as os_popup;
+#[cfg(not(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_family = "wasm"
+)))]
 use other_popup as os_popup;
 #[cfg(target_family = "wasm")]
 use web_popup as os_popup;

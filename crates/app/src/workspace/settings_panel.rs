@@ -82,6 +82,7 @@ actions!(
     workspace,
     [
         OpenSettings,
+        OpenAbout,
         CloseSettings,
         DropdownUp,
         DropdownDown,
@@ -538,6 +539,16 @@ impl Workspace {
 
     /// Opens Settings on the page that says what Home shows (the button of a Home with every part
     /// hidden, #1551).
+    /// Settings on its About page, from the menu bar.
+    pub(super) fn open_about(
+        &mut self,
+        _: &OpenAbout,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_on(registry::PageId::About, window, cx);
+    }
+
     pub(super) fn open_settings_for_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_settings_on(registry::PageId::SidebarHome, window, cx);
     }

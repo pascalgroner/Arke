@@ -480,7 +480,7 @@ impl PopupState {
         Some(window_point(
             content_origin(window),
             (at.left as f32, at.top as f32),
-            window.scale_factor(),
+            screen_scale(window),
         ))
     }
 
@@ -616,7 +616,7 @@ impl PopupState {
             frame.top as f32 + f32::from(position.y) * scale,
         );
         main.update(cx, |_, window, _| {
-            let at = window_point(content_origin(window), screen, window.scale_factor());
+            let at = window_point(content_origin(window), screen, screen_scale(window));
             Bounds::new(Point::default(), window.viewport_size())
                 .contains(&at)
                 .then_some(at)
@@ -701,7 +701,7 @@ fn read_owner(owner: AnyWindowHandle, cx: &mut App) -> Option<Owner> {
             Owner {
                 origin: window.bounds().origin,
                 content,
-                scale: window.scale_factor(),
+                scale: screen_scale(window),
                 wayland_display,
             }
         })
@@ -820,15 +820,7 @@ pub fn open(
         show: false,
         // Under Wayland these are replaced before it shows (`popup/wayland.rs`), but not its
         // parent: a submenu's is its parent level.
-        kind: WindowKind::AnchoredPopup(PopupOptions {
-            parent: wayland_parent.unwrap_or(owner),
-            anchor_rect,
-            anchor: PopupAnchor::TopLeft,
-            gravity: PopupGravity::BottomRight,
-            constraint_adjustment: PopupConstraintAdjustment::empty(),
-            offset: Point::default(),
-            grab: false,
-        }),
+        kind: popup_kind(wayland_parent.unwrap_or(owner), anchor_rect),
         is_movable: false,
         is_resizable: false,
         is_minimizable: false,
@@ -854,6 +846,26 @@ pub fn open(
     // It drew before its handle was known: place it again now that the group can refresh it.
     group.refresh(cx);
     Some(state)
+}
+
+/// The kind of window a popup of `parent` is. macOS has no anchored popups in GPUI: a popup there
+/// is a panel that doesn't activate, placed by `mac_popup.rs`.
+fn popup_kind(parent: AnyWindowHandle, anchor_rect: Bounds<Pixels>) -> WindowKind {
+    if cfg!(all(
+        target_os = "macos",
+        not(any(test, feature = "test-support"))
+    )) {
+        return WindowKind::PopUp;
+    }
+    WindowKind::AnchoredPopup(PopupOptions {
+        parent,
+        anchor_rect,
+        anchor: PopupAnchor::TopLeft,
+        gravity: PopupGravity::BottomRight,
+        constraint_adjustment: PopupConstraintAdjustment::empty(),
+        offset: Point::default(),
+        grab: false,
+    })
 }
 
 /// The window of a menu with a single level (tab, sidebar and history menus, a text box's edit
@@ -1178,9 +1190,22 @@ impl Render for PopupView {
     }
 }
 
+/// Screen pixels per logical pixel of `window`, as popups are placed. macOS places windows in
+/// points, one plane across screens of different scales (`mac_popup.rs`).
+fn screen_scale(window: &Window) -> f32 {
+    if cfg!(all(
+        target_os = "macos",
+        not(any(test, feature = "test-support"))
+    )) {
+        1.
+    } else {
+        window.scale_factor()
+    }
+}
+
 /// `position` in `window` (logical pixels) on the screen, in physical pixels.
 pub fn to_screen(window: &Window, position: Point<Pixels>) -> (i32, i32) {
-    screen_point(content_origin(window), position, window.scale_factor())
+    screen_point(content_origin(window), position, screen_scale(window))
 }
 
 /// `position` (logical pixels of a window drawn at `scale`) on the screen, for a window whose
@@ -1216,7 +1241,7 @@ fn content_origin(window: &Window) -> (i32, i32) {
 /// GPUI's copy of where `window`'s content starts, in physical pixels.
 fn kept_origin(window: &Window) -> (i32, i32) {
     let origin = window.bounds().origin;
-    let scale = window.scale_factor();
+    let scale = screen_scale(window);
     (
         phys(f32::from(origin.x), scale),
         phys(f32::from(origin.y), scale),
@@ -1226,7 +1251,7 @@ fn kept_origin(window: &Window) -> (i32, i32) {
 /// Where the system has `window`'s content on the screen (physical pixels); `None` where it isn't
 /// asked (tests, and Linux, whose popups are placed as before).
 #[cfg(all(
-    any(windows, target_family = "wasm"),
+    any(windows, target_os = "macos", target_family = "wasm"),
     not(any(test, feature = "test-support"))
 ))]
 fn system_origin(window: &Window) -> Option<(i32, i32)> {
@@ -1234,7 +1259,7 @@ fn system_origin(window: &Window) -> Option<(i32, i32)> {
 }
 
 #[cfg(not(all(
-    any(windows, target_family = "wasm"),
+    any(windows, target_os = "macos", target_family = "wasm"),
     not(any(test, feature = "test-support"))
 )))]
 const fn system_origin(_: &Window) -> Option<(i32, i32)> {
@@ -1289,6 +1314,8 @@ fn hwnd_of(window: &Window) -> Option<isize> {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
         RawWindowHandle::Xcb(handle) => isize::try_from(handle.window.get()).ok(),
         RawWindowHandle::Xlib(handle) => isize::try_from(handle.window).ok(),
+        #[cfg(target_os = "macos")]
+        RawWindowHandle::AppKit(handle) => Some(handle.ns_view.as_ptr() as isize),
         #[cfg(target_family = "wasm")]
         RawWindowHandle::WebCanvas(handle) => Some(crate::os_popup::popup_of(handle)),
         _ => None,

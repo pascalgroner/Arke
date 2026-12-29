@@ -15,6 +15,9 @@ the part of the window you are in. It is written to be read with a screen reader
 
 ## On macOS
 
+The commands are also in the menu bar at the top of the screen, with their keys. Command+H hides
+Arke, Option+Command+H the other programs. Menus open with a right click or Control+click.
+
 The macOS port isn't finished (see the architecture guide). Where this guide says **Ctrl**, press
 **Cmd**, and for **Alt**, press **Option**. These differ:
 

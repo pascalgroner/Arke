@@ -38,6 +38,19 @@ pub trait ChromeExt: InteractiveElement + Sized {
 
 impl<E: InteractiveElement> ChromeExt for E {}
 
+/// The room macOS' close, minimize and zoom buttons take at the window's top left, which Arke's
+/// title row leaves free; `None` elsewhere. In points: the system doesn't scale them.
+pub fn lights_width() -> Option<gpui::Pixels> {
+    crate::keys::MAC.then(|| gpui::px(78.))
+}
+
+/// Where those buttons go: centred in a title row `row` tall. `None` elsewhere.
+pub fn lights_at(row: gpui::Pixels) -> Option<gpui::Point<gpui::Pixels>> {
+    /// How tall the buttons are.
+    const LIGHT: gpui::Pixels = gpui::px(14.);
+    crate::keys::MAC.then(|| gpui::point(gpui::px(14.), (row - LIGHT) / 2.))
+}
+
 /// The window decorations to ask for when opening a window: Arke draws its own title bar.
 /// Windows ignores the request (its frame keeps only the border and the snap layouts).
 pub const DECORATIONS: gpui::WindowDecorations = gpui::WindowDecorations::Client;

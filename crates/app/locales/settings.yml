@@ -5444,6 +5444,25 @@ settings.about_tagline_linux:
   uk: Швидкий файловий менеджер для Linux
   sk: Rýchly správca súborov pre Linux
   cs: Rychlý průzkumník souborů pro Linux
+# The same line on macOS.
+settings.about_tagline_macos:
+  en: A fast file explorer for macOS
+  zh-TW: 快速的 macOS 檔案管理員
+  zh-CN: 快速的 macOS 文件管理器
+  de: Ein schneller Dateimanager für macOS
+  es: Un explorador de archivos rápido para macOS
+  pt-BR: Um explorador de arquivos rápido para macOS
+  ja: macOS 向けの高速なファイル マネージャー
+  ru: "Быстрый файловый менеджер для macOS"
+  fr: "Un explorateur de fichiers rapide pour macOS"
+  ko: "macOS용 빠른 파일 관리자"
+  th: "ตัวจัดการไฟล์ที่รวดเร็วสำหรับ macOS"
+  vi: Một trình quản lý tệp nhanh cho macOS
+  it: Un file manager veloce per macOS
+  pl: Szybki eksplorator plików dla systemu macOS
+  uk: Швидкий файловий менеджер для macOS
+  sk: Rýchly správca súborov pre macOS
+  cs: Rychlý průzkumník souborů pro macOS
 settings.version_line:
   en: "Version %{version}"
   zh-TW: "版本 %{version}"
