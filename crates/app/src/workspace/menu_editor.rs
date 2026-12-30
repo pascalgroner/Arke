@@ -2469,7 +2469,7 @@ fn icon_row(
         .gap(theme::s_2())
         .children(cells)
         .child(end)
-        .children(name.map(|(name, ix)| action_name(name, (ix, count), true)))
+        .children(name.map(|(name, ix)| action_name(name, (ix, count))))
         // Over the buttons, so that nothing moves for it.
         .when(refused, |d| {
             d.child(gpui::deferred(

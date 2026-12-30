@@ -97,17 +97,14 @@ impl Explorer {
 
     /// Up and Down: the next row that can be picked, round the ends.
     ///
-    /// The icon row (#795) is entered past the end of the rows it is drawn at (#671): at the
-    /// bottom, Down from the last row enters it, and Up from the first row comes round to the
-    /// last row, "More options"; at the top, it is mirrored: Up from the first row enters it, and
-    /// Down from the last row comes round to the first. Either way Down from the icon row goes
-    /// to the first row and Up from it to the last, so from it the keys reach the rows they
-    /// reached before it could be reached.
+    /// The icon row (#795) is drawn above the rows (#671): Up from the first row enters it, and
+    /// Down from the last row comes round to the first, past it. Down from the icon row goes to
+    /// the first row and Up from it to the last, so from it the keys reach the rows they reached
+    /// before it could be reached.
     fn move_highlight(&mut self, forward: bool, cx: &mut Context<Self>) {
         let Some(menu) = self.context_menu.open.as_mut() else {
             return;
         };
-        let on_top = menu.icon_row_on_top(menu.open.len());
         let entries = menu.level(menu.open.len());
         let rows: Vec<usize> = entries
             .iter()
@@ -128,12 +125,8 @@ impl Explorer {
             // From the icon row: Down to the first row, Up to the last.
             (true, _, true) => rows.first().map(|&ix| (ix, None)),
             (true, _, false) => rows.last().map(|&ix| (ix, None)),
-            // Down from the last row with the icon row below: into it, if there is one.
-            (false, Some(p), true) if !on_top && p + 1 == rows.len() => icons
-                .map(|(ix, ax)| (ix, Some(ax)))
-                .or_else(|| rows.first().map(|&ix| (ix, None))),
             // Up from the first row with the icon row above: into it, if there is one.
-            (false, Some(0), false) if on_top => icons
+            (false, Some(0), false) => icons
                 .map(|(ix, ax)| (ix, Some(ax)))
                 .or_else(|| rows.last().map(|&ix| (ix, None))),
             (false, Some(p), _) => Some((rows[step_around(Some(p), rows.len(), forward)], None)),

@@ -18,8 +18,7 @@ use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOpt
 use gpui::{AnyWindowHandle, App, Bounds, Pixels, Point, Size, Window, point, px, size};
 
 use super::{
-    Anchor, DROP_GAP, OVERLAP, PopupState, SHADOW_BOTTOM, SHADOW_TOP, SHADOW_X, ScreenRect,
-    opens_up, phys,
+    Anchor, DROP_GAP, OVERLAP, PopupState, SHADOW_BOTTOM, SHADOW_TOP, SHADOW_X, ScreenRect, phys,
 };
 
 /// Whether `window` is a Wayland window.
@@ -157,9 +156,6 @@ impl Placement {
         let opens_left = parent
             .and_then(|parent| parent.placed.get())
             .is_some_and(|parent| placed.left < parent.left);
-        if popup.opened_up.get().is_none() {
-            popup.opened_up.set(Some(opens_up(&popup.anchor, placed)));
-        }
         if popup.frame.get() == Some(frame) && popup.left.get() == opens_left {
             return;
         }

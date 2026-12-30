@@ -1068,17 +1068,6 @@ fn icon_row(view: &Entity<Explorer>, cx: &mut VisualTestContext) -> Vec<(String,
     })
 }
 
-/// Whether the open menu draws its icon row at the top (#671).
-fn icon_row_on_top(view: &Entity<Explorer>, cx: &mut VisualTestContext) -> bool {
-    view.update(cx, |v, _| {
-        v.context_menu
-            .open
-            .as_ref()
-            .expect("the menu is open")
-            .icon_row_on_top(0)
-    })
-}
-
 /// Where the menu's window last drew `selector`, drawn afresh.
 fn drawn_in(
     popup_cx: &mut VisualTestContext,
@@ -1264,9 +1253,8 @@ fn icon_buttons_without_names_tell_them_and_keep_their_letters(cx: &mut TestAppC
         "opened with the mouse: no name until the pointer rests on one"
     );
     let button = drawn_in(&mut popup_cx, "menu-action-CopyPath").expect("the button drawn");
-    // From the row beside the icon row into it.
-    let on_top = icon_row_on_top(&view, cx);
-    cx.simulate_keystrokes(if on_top { "down up" } else { "up down" });
+    // From the row below the icon row into it.
+    cx.simulate_keystrokes("down up");
     assert_eq!(highlighted(cx).as_ref(), Some(&copy_path));
     let name = drawn_in(&mut popup_cx, "menu-action-name").expect("its name drawn");
     assert!(!name.intersects(&button), "beside the icons: {name:?}");
@@ -1370,7 +1358,7 @@ fn wheel_down(popup_cx: &mut VisualTestContext, at: gpui::Point<gpui::Pixels>) {
 
 /// A menu taller than the screen (here a short one, under a short window) is capped to it and
 /// kept on it; its rows scroll by the wheel a notch at a time and by the keys, every row can be
-/// reached, and the buttons at its bottom stay in view below them.
+/// reached, and the buttons at its top stay in view above them.
 #[gpui::test]
 #[expect(
     clippy::too_many_lines,
@@ -1406,16 +1394,11 @@ fn a_menu_taller_than_the_screen_fits_on_it_and_every_row_can_be_reached(cx: &mu
         popup_cx.debug_bounds("menu-action-Cut").expect("Cut drawn")
     };
     // Placed over the pointer with more of it above (the pointer is 200 px down a 300 px
-    // screen): it counts as opened up, so its buttons are at the bottom (#671), and Up from the
-    // first row comes round to the last row below.
-    assert!(
-        !icon_row_on_top(&view, cx),
-        "opened up over the pointer: {placed:?}"
-    );
+    // screen): the buttons are still at the top.
     let cut = buttons(&mut popup_cx);
     assert!(
-        cut.top() >= rows.bottom() && cut.bottom() <= panel.bottom(),
-        "the buttons are below the rows, in the panel: {cut:?} {rows:?} {panel:?}"
+        cut.bottom() <= rows.top() && cut.top() >= panel.top(),
+        "the buttons are above the rows, in the panel: {cut:?} {rows:?} {panel:?}"
     );
 
     // The wheel: a notch moves by more than a few pixels, and notches reach the end.
@@ -1467,9 +1450,12 @@ fn a_menu_taller_than_the_screen_fits_on_it_and_every_row_can_be_reached(cx: &mu
     assert_eq!(highlighted(cx), last_name);
     let (_, _, rows) = rows_scroll(&view, cx, 0);
     assert_row_in_view(rows, row_drawn(&view, cx, 0, last), "the last row, by End");
-    // Home, then Up wraps around to it.
+    // Home, then Up into the icon row above, and Up again wraps around to it.
     cx.simulate_keystrokes("home");
     cx.run_until_parked();
+    cx.simulate_keystrokes("up");
+    cx.run_until_parked();
+    assert_eq!(highlighted(cx).as_deref(), Some(&*t!("menu.cut")));
     cx.simulate_keystrokes("up");
     cx.run_until_parked();
     assert_eq!(highlighted(cx), last_name);
@@ -2041,13 +2027,11 @@ fn told_rows(cx: &mut VisualTestContext) -> Vec<String> {
     })
 }
 
-/// The icon row (#671) is on the pointer's side of the menu, as in File Explorer: at the top
-/// when the menu opens down from the pointer, at the bottom when it has to open upward. The other
-/// rows keep their order, and a screen reader is told the buttons where they are drawn.
+/// The icon row (#671) is the top row of the menu, whether it opens down from the pointer or
+/// has to open upward, so it is where the eye expects it. A screen reader is told the buttons
+/// first, as they are drawn.
 #[gpui::test]
-fn the_icon_row_is_at_the_top_when_the_menu_opens_down_and_at_the_bottom_when_up(
-    cx: &mut TestAppContext,
-) {
+fn the_icon_row_is_at_the_top_whichever_way_the_menu_opens(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\m", vec![file("a.txt", 1)]);
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\m");
@@ -2068,28 +2052,16 @@ fn the_icon_row_is_at_the_top_when_the_menu_opens_down_and_at_the_bottom_when_up
         } else {
             assert_eq!(placed.bottom, at.1, "opened up: {placed:?}");
         }
-        assert_eq!(icon_row_on_top(&view, cx), down);
         let mut popup_cx = VisualTestContext::from_window(popup, &cx.cx);
         let button = drawn_in(&mut popup_cx, "menu-action-Cut").expect("Cut drawn");
         let (_, _, rows) = rows_scroll(&view, cx, 0);
-        if down {
-            assert!(
-                button.bottom() <= rows.top(),
-                "the buttons are above the rows: {button:?} {rows:?}"
-            );
-        } else {
-            assert!(
-                button.top() >= rows.bottom(),
-                "the buttons are below the rows: {button:?} {rows:?}"
-            );
-        }
+        assert!(
+            button.bottom() <= rows.top(),
+            "the buttons are above the rows: {button:?} {rows:?}"
+        );
         let told = told_rows(cx);
         let ix = told.iter().position(|l| *l == cut).expect("Cut is told");
-        if down {
-            assert_eq!(ix, 0, "told first: {told:?}");
-        } else {
-            assert_eq!(ix + 4, told.len(), "told last: {told:?}");
-        }
+        assert_eq!(ix, 0, "told first: {told:?}");
         orders.push(
             told.into_iter()
                 .filter(|l| !icon_labels().contains(l))
@@ -2101,74 +2073,11 @@ fn the_icon_row_is_at_the_top_when_the_menu_opens_down_and_at_the_bottom_when_up
     assert_eq!(orders[0], orders[1], "the other rows keep their order");
 }
 
-/// Where the icon row goes is decided once, as the menu opens (#671): a menu that opened down
-/// and then grows past the bottom of the screen is placed again, above the pointer, but keeps its
-/// icon row at the top instead of moving it to the other end.
-#[gpui::test]
-fn the_icon_row_stays_put_when_the_menu_grows_and_is_placed_again(cx: &mut TestAppContext) {
-    let fs = FakeFs::new();
-    fs.insert_dir(r"C:\m", vec![file("a.txt", 1)]);
-    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\m");
-    wait_until(cx, &view, "load", loaded(r"C:\m"));
-    cx.simulate_keystrokes("down");
-    let point_in_window = point(px(300.), px(600.));
-    let at = cx.update(|window, _| crate::popup::to_screen(window, point_in_window));
-    crate::popup::set_test_monitors(one_monitor(ScreenRect::new(0, 0, 4000, 4000)));
-    open_file_menu_at(&view, cx, point_in_window);
-    let (_, roomy) = level_popup(&view, cx, 0).expect("placed");
-    cx.simulate_keystrokes("escape");
-
-    // A screen with just room for it below the pointer.
-    crate::popup::set_test_monitors(one_monitor(ScreenRect::new(
-        0,
-        0,
-        4000,
-        at.1 + roomy.height(),
-    )));
-    open_file_menu_at(&view, cx, point_in_window);
-    let (popup, placed) = level_popup(&view, cx, 0).expect("placed");
-    assert_eq!(placed.top, at.1, "opened down: {placed:?}");
-    assert!(icon_row_on_top(&view, cx));
-
-    // Rows come in (as pinned commands and Windows' own do): it no longer fits below.
-    view.update(cx, |v, cx| {
-        let menu = v.context_menu.open.as_mut().expect("the menu is open");
-        let (_, footer) = menu.rows_for_test(0);
-        for _ in 0..4 {
-            let row = menu.entries[0].clone();
-            menu.entries.insert(footer, row);
-        }
-        cx.notify();
-    });
-    for _ in 0..3 {
-        cx.update(|_, cx| {
-            for popup in crate::popup::open_popups(cx) {
-                let _ = popup.update(cx, |_, window, _| window.refresh());
-            }
-        });
-        cx.run_until_parked();
-    }
-    let (_, grown) = level_popup(&view, cx, 0).expect("placed");
-    assert!(grown.height() > placed.height(), "{grown:?} {placed:?}");
-    assert_eq!(
-        grown.bottom, at.1,
-        "placed again, above the pointer: {grown:?}"
-    );
-    assert!(icon_row_on_top(&view, cx), "the icon row didn't move");
-    let mut popup_cx = VisualTestContext::from_window(popup, &cx.cx);
-    let button = drawn_in(&mut popup_cx, "menu-action-Cut").expect("Cut drawn");
-    let (_, _, rows) = rows_scroll(&view, cx, 0);
-    assert!(
-        button.bottom() <= rows.top(),
-        "still above the rows: {button:?} {rows:?}"
-    );
-}
-
 /// The icon row is reached with the arrows (#795) past the end of the rows it is drawn at
-/// (#671). Opened down from the pointer it is at the top: Up from the first row enters it, Left
-/// and Right move along it and stop at its ends, Up from it comes round to the last row and Down
-/// goes to the first, Down from the last row comes round to the first, past it, and Enter presses
-/// the button a screen reader is told is focused. Down from nothing still goes to the first row.
+/// (#671), the top one: Up from the first row enters it, Left and Right move along it and stop
+/// at its ends, Up from it comes round to the last row and Down goes to the first, Down from the
+/// last row comes round to the first, past it, and Enter presses the button a screen reader is
+/// told is focused. Down from nothing still goes to the first row.
 #[gpui::test]
 fn the_arrow_keys_reach_the_icon_row_above_the_first_row(cx: &mut TestAppContext) {
     crate::popup::set_test_monitors(one_monitor(ScreenRect::new(0, 0, 4000, 4000)));
@@ -2179,10 +2088,6 @@ fn the_arrow_keys_reach_the_icon_row_above_the_first_row(cx: &mut TestAppContext
     wait_until(cx, &view, "load", loaded(r"C:\m"));
     cx.simulate_keystrokes("down shift-f10");
     cx.run_until_parked();
-    assert!(
-        icon_row_on_top(&view, cx),
-        "opened down: the icon row on top"
-    );
     let first = after_keys(cx, "down");
     let [cut, copy, rename, delete] = icon_labels();
     let icons = [&cut, &copy, &rename, &delete];
@@ -2211,43 +2116,4 @@ fn the_arrow_keys_reach_the_icon_row_above_the_first_row(cx: &mut TestAppContext
     // The copy goes through the shell off the UI thread: a busy machine gets there later.
     wait_shell_in(cx, "Enter pressed Copy", || shell.clipboard().is_some());
     assert!(view.read_with(cx, |v, _| v.context_menu.open.is_none()));
-}
-
-/// Opened up, near the bottom of the screen, the icon row is at the bottom and the arrows reach
-/// it as before (#795): Down from the last row enters it, Up from the first row comes round to
-/// the last row, Up from the icon row goes back there and Down to the first row.
-#[gpui::test]
-fn the_arrow_keys_reach_the_icon_row_below_the_last_row_when_the_menu_opens_up(
-    cx: &mut TestAppContext,
-) {
-    let fs = FakeFs::new();
-    fs.insert_dir(r"C:\m", vec![file("a.txt", 1)]);
-    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\m");
-    wait_until(cx, &view, "load", loaded(r"C:\m"));
-    cx.simulate_keystrokes("down");
-    let point_in_window = point(px(300.), px(900.));
-    let at = cx.update(|window, _| crate::popup::to_screen(window, point_in_window));
-    crate::popup::set_test_monitors(one_monitor(ScreenRect::new(0, 0, 4000, at.1 + 10)));
-    open_file_menu_at(&view, cx, point_in_window);
-    assert!(
-        !icon_row_on_top(&view, cx),
-        "opened up: the icon row at the bottom"
-    );
-    let [cut, copy, rename, delete] = icon_labels();
-    let icons = [&cut, &copy, &rename, &delete];
-    let first = after_keys(cx, "down");
-    assert!(!first.is_empty() && !icons.contains(&&first), "{first}");
-    let last = after_keys(cx, "up");
-    assert!(
-        !icons.contains(&&last) && last != first,
-        "Up from the first row comes round to the last row: {last}"
-    );
-    assert_eq!(
-        after_keys(cx, "down"),
-        cut,
-        "Down from the last row enters it"
-    );
-    assert_eq!(after_keys(cx, "right"), copy);
-    assert_eq!(after_keys(cx, "up"), last, "Up from the icon row");
-    assert_eq!(after_keys(cx, "down down"), first, "Down from the icon row");
 }

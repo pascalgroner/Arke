@@ -262,18 +262,6 @@ pub(crate) fn place_above(
     ScreenRect::new(x, y, width, height)
 }
 
-/// Whether a panel placed at `panel` for `anchor` opened upward. At a point: when more of it is
-/// above the point than below, which is the case for a menu flipped up to fit ([`place_at`]) and
-/// for one too tall to fit either way that ends up mostly above the point. By a control: when
-/// it went above it ([`place_below`]). A submenu never does: it is lined up with its row.
-fn opens_up(anchor: &Anchor, panel: ScreenRect) -> bool {
-    match anchor {
-        Anchor::At(_, y) => i64::from(panel.top) + i64::from(panel.bottom) < 2 * i64::from(*y),
-        Anchor::Below { control, .. } | Anchor::Above { control } => panel.bottom <= control.top,
-        Anchor::Beside { .. } => false,
-    }
-}
-
 /// Where a popup goes.
 pub enum Anchor {
     /// Its top-left corner at a point (a right-click), in physical screen pixels.
@@ -341,9 +329,6 @@ pub struct PopupState {
     /// The window's place (the panel and the room for its shadow).
     frame: Cell<Option<ScreenRect>>,
     left: Cell<bool>,
-    /// Whether it opened upward, away from where it was asked to open: set when it is first
-    /// placed and kept, so a menu that grows later doesn't change its mind ([`Self::opened_up`]).
-    opened_up: Cell<Option<bool>>,
     window: Cell<Option<AnyWindowHandle>>,
     group: Group,
     /// A popup opened at a point that was moved since (a drag image following the pointer).
@@ -446,15 +431,6 @@ impl PopupState {
         self.window.get()
     }
 
-    /// Whether it opened upward when it was first placed (`None` until then): a menu opened at a
-    /// point ([`Anchor::At`]) that had to flip up to fit, or that covers the point with more of it
-    /// above than below; a dropdown placed above its control. Decided once: a menu whose rows
-    /// come in later and that is placed again keeps the answer, so what it draws by it (the
-    /// context menu's icon row, #671) doesn't jump from one end to the other.
-    pub const fn opened_up(&self) -> Option<bool> {
-        self.opened_up.get()
-    }
-
     /// How often all of its rows moved on the screen since it opened: it grew, and was placed
     /// again to fit, or to end at the point it opened up from.
     pub const fn moves(&self) -> u32 {
@@ -553,9 +529,6 @@ impl PopupState {
         let Some((panel, left)) = self.target(bounds.size) else {
             return;
         };
-        if self.opened_up.get().is_none() {
-            self.opened_up.set(Some(opens_up(&self.anchor, panel)));
-        }
         if self.placed.get() == Some(panel) && self.left.get() == left {
             return;
         }
@@ -790,7 +763,6 @@ pub fn open(
         moves: Cell::new(0),
         frame: Cell::new(None),
         left: Cell::new(false),
-        opened_up: Cell::new(None),
         window: Cell::new(None),
         group: group.clone(),
         moved_to: Cell::new(None),
@@ -1422,34 +1394,6 @@ mod tests {
         assert_eq!(place_at((500, 500), (240, 1200), WORK).top, 0);
     }
 
-    /// A menu tells whether it opened up from the point (#671): not when it hangs below it, yes
-    /// when it flipped up, and, too tall for either, by which side of the point most of it is on.
-    #[test]
-    fn a_menu_opened_up_only_when_most_of_it_is_above_the_point() {
-        let at = |x: i32, y: i32, size: (i32, i32)| {
-            super::opens_up(&super::Anchor::At(x, y), place_at((x, y), size, WORK))
-        };
-        assert!(!at(500, 300, (240, 400)), "below the pointer");
-        assert!(at(500, 900, (240, 400)), "flipped up near the bottom");
-        assert!(
-            at(500, 900, (240, 960)),
-            "kept inside, mostly above the pointer"
-        );
-        assert!(
-            !at(500, 100, (240, 1000)),
-            "kept inside, mostly below the pointer"
-        );
-        let control = ScreenRect::new(300, 900, 120, 32);
-        let above = place_below(control, (200, 300), WORK, false, 4);
-        assert!(super::opens_up(
-            &super::Anchor::Below {
-                control,
-                align_right: false
-            },
-            above
-        ));
-    }
-
     /// A list over a control at the bottom of a window hangs above it, and goes below only where
     /// that is the side with room.
     #[test]
@@ -1457,7 +1401,6 @@ mod tests {
         let control = ScreenRect::new(300, 600, 120, 32);
         let over = place_above(control, (200, 300), WORK, 4);
         assert_eq!(over, ScreenRect::new(300, 296, 200, 300));
-        assert!(super::opens_up(&super::Anchor::Above { control }, over));
         // At the top of the screen: under it.
         let high = ScreenRect::new(300, 100, 120, 32);
         assert_eq!(

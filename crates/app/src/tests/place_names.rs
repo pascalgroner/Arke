@@ -149,8 +149,7 @@ fn rename(ws: &Entity<Workspace>, cx: &mut VisualTestContext, path: &str, row: &
     cx.run_until_parked();
 }
 
-/// The rows of a tree folder's menu without its row of buttons, which is first or last with the
-/// way the menu opens.
+/// The rows of a tree folder's menu without its row of buttons, which is drawn first.
 fn without_buttons(rows: &[String]) -> Vec<String> {
     let buttons = ["menu.cut", "menu.copy", "menu.rename", "menu.delete"].map(|key| t!(key));
     rows.iter()

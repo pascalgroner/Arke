@@ -97,11 +97,7 @@ pub(crate) fn action_label(
 /// The `name` of button `ix` of the icon row's `count`, which have none under them (#2350), while
 /// the keyboard is on it: over the rows beside the icon row, as a tooltip is, so nothing moves. It
 /// is as far along the row as its button, so it never leaves the menu.
-pub(crate) fn action_name(
-    name: &SharedString,
-    (ix, count): (usize, usize),
-    on_top: bool,
-) -> gpui::Deferred {
+pub(crate) fn action_name(name: &SharedString, (ix, count): (usize, usize)) -> gpui::Deferred {
     let before = (ix * 2 + 1) as f32;
     let after = (count * 2) as f32 - before;
     gpui::deferred(
@@ -110,13 +106,7 @@ pub(crate) fn action_name(
             .absolute()
             .left_0()
             .right_0()
-            .map(|d| {
-                if on_top {
-                    d.top(gpui::relative(1.))
-                } else {
-                    d.bottom(gpui::relative(1.))
-                }
-            })
+            .top(gpui::relative(1.))
             .flex()
             .child(div().flex_basis(px(0.)).flex_grow(before))
             .child(crate::workspace::tooltip_text(name))
@@ -461,18 +451,11 @@ impl Explorer {
                 Self::render_menu_row(menu, level, ix, entry, highlighted, marks, pinned, cx)
             })
             .collect();
-        let mut footer = rows.split_off(footer_start(entries));
-        // The icon row on top (#671): above the rows, the separator below it.
-        let on_top = menu.icon_row_on_top(level);
-        if on_top {
-            footer.reverse();
-        }
-        let footer = (!footer.is_empty()).then(|| div().flex_none().children(footer));
-        let (header, footer) = if on_top {
-            (footer, None)
-        } else {
-            (None, footer)
-        };
+        // The icon row is kept last in the entries and drawn first (#671): above the rows, the
+        // separator below it.
+        let mut header = rows.split_off(footer_start(entries));
+        header.reverse();
+        let header = (!header.is_empty()).then(|| div().flex_none().children(header));
         // The tags: a box to type in above them, and the colors for a new one below.
         let tags = menu.tag_level() == Some(level);
         let header = if tags {
@@ -485,7 +468,7 @@ impl Explorer {
             .flatten();
         let geometry = Rc::clone(&menu.geometry);
         // A level taller than the screen is capped at `max_h`: its rows scroll, and the icon
-        // buttons above or below them stay in view. One that fits lays out as a plain stack.
+        // buttons above them stay in view. One that fits lays out as a plain stack.
         div()
             .id(("context-menu", level))
             .debug_selector(move || format!("context-menu-{level}"))
@@ -533,7 +516,6 @@ impl Explorer {
                     .children(rows),
             )
             .children(colors)
-            .children(footer)
     }
 
     /// The icon of an icon row's button in a box of its size, which the key is placed against. Every
@@ -585,14 +567,13 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         // Above the rows it stays where it is when some come in.
-        let on_top = menu.icon_row_on_top(level);
-        let place = if on_top { 0 } else { usize::MAX };
+        let place = 0;
         let count = items.len();
         let letters: usize = items.iter().map(|item| item.label.chars().count()).sum();
         let named = !menu.icons_only;
         let name = lit
             .filter(|_| !named && menu.keyboard)
-            .and_then(|ix| Some(action_name(&items.get(ix)?.label, (ix, count), on_top)));
+            .and_then(|ix| Some(action_name(&items.get(ix)?.label, (ix, count))));
         div()
             .relative()
             .mx(theme::s_4())
@@ -973,8 +954,8 @@ impl Explorer {
 }
 
 /// Where the part of a level that stays in view while its rows scroll begins: the row of icon
-/// buttons at the end of its entries and the separator before it, drawn below the rows or, turned
-/// round, above them (`ContextMenu::icon_row_on_top`). `entries.len()` when it has none.
+/// buttons at the end of its entries and the separator before it, drawn above the rows, turned
+/// round. `entries.len()` when it has none.
 pub(super) const fn footer_start(entries: &[MenuEntry]) -> usize {
     match entries {
         [.., MenuEntry::Separator, MenuEntry::Actions(_)] => entries.len() - 2,
@@ -1027,8 +1008,7 @@ fn menu_a11y_label(menu: &ContextMenu) -> SharedString {
 ///
 /// Each row tells its key (Alt+Enter) and its access key (R) the way a Windows menu item does,
 /// as UI Automation's `AcceleratorKey` and `AccessKey`, and the screen reader decides whether to
-/// read them (#795). They come in the order they are drawn in: the icon buttons first when their
-/// row is at the top (#671).
+/// read them (#795). They come in the order they are drawn in: the icon buttons first (#671).
 fn menu_a11y_items(menu: &ContextMenu) -> Vec<AnyElement> {
     let level = menu.open.len();
     let mut items = Vec::new();
@@ -1074,13 +1054,8 @@ fn menu_a11y_items(menu: &ContextMenu) -> Vec<AnyElement> {
             );
         }
     }
-    if menu.icon_row_on_top(level) {
-        buttons.append(&mut items);
-        buttons
-    } else {
-        items.append(&mut buttons);
-        items
-    }
+    buttons.append(&mut items);
+    buttons
 }
 
 /// An access key as UI Automation's `AccessKey` gives it for a menu item: the letter, as the menu
