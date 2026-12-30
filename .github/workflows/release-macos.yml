@@ -1,0 +1,67 @@
+# The fork's own build: a universal, signed and notarised Arke.app and disk image, macOS only.
+# Runs on a push to the installer branch, on a mac-v* tag (upstream's release.yml takes v*) and by
+# hand. Never on pull requests, which must not reach the signing secrets.
+# The files are only kept for download when the repository variable MACOS_PUBLISH is "true": a
+# published build needs its own name (TRADEMARK.md).
+name: release-macos
+
+on:
+  push:
+    branches: [installer]
+    tags: ["mac-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  # A newer push replaces an older build; a tag is never cancelled.
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  dmg:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools
+        run: |
+          brew install librsvg
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Built before the signing key is on the machine.
+      - name: build
+        run: packaging/macos/build-dmg.sh --build-only
+      - name: signing keychain
+        env:
+          MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: packaging/macos/ci-keychain.sh create
+      - name: sign, notarise and pack
+        env:
+          MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
+        run: packaging/macos/build-dmg.sh --package-only
+      - name: check
+        run: |
+          spctl -a -vv target/macos/Arke.app
+          xcrun stapler validate target/macos/Arke.app
+          spctl -a -vv -t open --context context:primary-signature target/macos/*.dmg
+          target/macos/Arke.app/Contents/MacOS/arke --version
+          (cd target/macos && shasum -a 256 ./*.dmg >SHA256SUMS)
+      - name: remove the signing keychain
+        if: always()
+        run: packaging/macos/ci-keychain.sh delete
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: vars.MACOS_PUBLISH == 'true'
+        with:
+          name: arke-macos
+          path: |
+            target/macos/*.dmg
+            target/macos/SHA256SUMS
+          if-no-files-found: error
