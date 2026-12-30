@@ -363,6 +363,8 @@ type SmbMounts = (PathBuf, Vec<(String, PathBuf)>);
 
 #[derive(Default)]
 struct FakeShell {
+    /// Whether Properties is the system's own window, as on macOS.
+    system_properties: std::sync::atomic::AtomicBool,
     /// Drives other than `C:` that are local disks (plugged in), by root.
     local_disks: Mutex<Vec<PathBuf>>,
     /// What Windows' Quick Access has pinned (`None`: unreadable).
@@ -2509,6 +2511,10 @@ impl Shell for FakeShell {
             file_system: "NTFS".into(),
             cluster: 4096,
         })
+    }
+
+    fn system_properties(&self) -> bool {
+        self.system_properties.load(Ordering::Relaxed)
     }
 
     fn show_properties(&self, paths: &[PathBuf], _: Option<WindowRef>) -> Result<(), ShellError> {

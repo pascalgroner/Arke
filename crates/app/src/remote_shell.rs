@@ -2463,6 +2463,9 @@ impl Shell for RemoteShell {
         }
         self.inner.volume_info(root)
     }
+    fn system_properties(&self) -> bool {
+        self.inner.system_properties()
+    }
     fn show_properties(
         &self,
         paths: &[PathBuf],

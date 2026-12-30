@@ -703,6 +703,21 @@ impl Explorer {
         if targets.iter().any(|(path, _)| outside(path)) {
             return;
         }
+        // Where the system has its own window for it, that one, for what is a file of its own.
+        if self.services.shell.system_properties()
+            && !targets.is_empty()
+            && !targets.iter().any(|(path, _)| in_archive(path))
+        {
+            let paths: Vec<PathBuf> = targets.into_iter().map(|(path, _)| path).collect();
+            let shell = Arc::clone(&self.services.shell);
+            let tx = self.events_tx.clone();
+            crate::explorer::spawn_thread("properties", move || {
+                if let Err(err) = shell.show_properties(&paths, None) {
+                    let _ = tx.send(crate::explorer::AppEvent::Notice(Err(err.to_string())));
+                }
+            });
+            return;
+        }
         let services = self.services.clone();
         // Opened once the menu or key press that asked for it is done with this window.
         cx.defer(move |cx| {

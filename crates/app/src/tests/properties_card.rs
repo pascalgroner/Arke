@@ -873,3 +873,25 @@ mod placement {
         assert!(place_window(None, &[], size(px(760.), px(520.)), None).is_none());
     }
 }
+
+/// Where the system has a window of its own for it (macOS: Finder's Info), Properties shows that
+/// one, and no window of Arke's opens.
+#[gpui::test]
+fn properties_are_the_systems_own_where_it_says_so(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let shell = Arc::new(FakeShell::default());
+    shell
+        .system_properties
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let (_, cx) = setup_workspace_with(cx, Arc::clone(&fs), Arc::clone(&shell), r"C:\a");
+    cx.run_until_parked();
+    let windows = cx.update(|_, cx| cx.windows().len());
+
+    cx.dispatch_action(crate::explorer::ShowProperties);
+    wait(cx, "the system was never asked", |_| {
+        !shell.native_properties.lock().is_empty()
+    });
+    assert_eq!(*shell.native_properties.lock(), [[PathBuf::from(r"C:\a")]]);
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), windows);
+}

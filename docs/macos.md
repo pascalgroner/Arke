@@ -33,7 +33,7 @@ without naming a folder. From Finder or the Dock it opens where the settings say
 | Trash | Cmd+Backspace moves to the Trash, Option+Cmd+Backspace deletes for good, undo brings files back |
 | Icons | The system's icons for files, folders and applications |
 | Applications | A double click or Enter starts a `.app`; **Open in new tab** looks inside it |
-| Open with | The applications macOS lists for the file, and **Choose another app** |
+| Open with | The applications macOS lists for the file, and **Choose another app**, which opens a panel at Applications |
 | Your own commands | Programs you add in Settings › Context menu run with the selected files |
 | txtkit | Edit files and follow logs, see [below](#edit-files-and-follow-logs-with-txtkit) |
 | Open in Terminal | Opens Terminal.app in the selected folder or the one shown (menu, or right click) |
@@ -80,6 +80,8 @@ and offers no similar names. Searching a folder and its subfolders is Arke's own
 | Recent files | The Home page lists files opened in the last 30 days, as Spotlight knows them. They can't be removed from the list |
 | File details | Size on disk, last access; size, length and bit rate of videos and sounds |
 | Share and AirDrop | Right-click › **Share…** |
+| Properties | Right-click › **Properties** (Option+Enter) opens Finder's **Get Info** window. Items inside an archive show Arke's own window |
+| Show in Finder | **Show in Finder** selects the item; **Open in Finder** opens the folder |
 | Thumbnails | Videos and PDFs show Quick Look's picture |
 | Aliases | Opening an alias of a folder goes into it; **Create shortcut** makes a Finder alias |
 | New file from templates | Files in `~/Templates` are offered under **New** |

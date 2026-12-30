@@ -526,6 +526,19 @@ mod access_tests {
         ("it", "reveal"),
     ];
 
+    /// The same on macOS, where the rows name Finder: the letter follows the text.
+    const MAC_AFTER_THE_TEXT: [(&str, &str); 9] = [
+        ("en", "reveal"),
+        ("de", "reveal"),
+        ("es", "reveal"),
+        ("pt-BR", "reveal"),
+        ("fr", "reveal"),
+        ("it", "reveal"),
+        ("es", "open_explorer"),
+        ("fr", "open_explorer"),
+        ("it", "open_explorer"),
+    ];
+
     #[test]
     fn no_two_items_of_a_menu_share_an_access_key() {
         let menus: Vec<(String, String)> = MENUS
@@ -588,6 +601,7 @@ mod access_tests {
                 };
                 if AFTER_THE_TEXT.contains(&(locale, name))
                     || cfg!(target_os = "linux") && LINUX_AFTER_THE_TEXT.contains(&(locale, name))
+                    || cfg!(target_os = "macos") && MAC_AFTER_THE_TEXT.contains(&(locale, name))
                 {
                     continue;
                 }
@@ -626,9 +640,13 @@ mod access_tests {
         // of the others were chosen by hand to fit their words.
         for locale in ["en", "zh-TW", "zh-CN"] {
             for (name, letter_wanted) in want {
-                // On Linux the row naming the desktop's file manager takes a letter of that
-                // (`access_key`).
-                if cfg!(target_os = "linux") && locale == "en" && name == "open_explorer" {
+                // Where the rows naming the system's file manager don't say "Explorer" (Linux,
+                // macOS), they take letters of their own words.
+                if cfg!(target_os = "linux") && locale == "en" && name == "open_explorer"
+                    || cfg!(target_os = "macos")
+                        && locale == "en"
+                        && matches!(name, "open_explorer" | "reveal")
+                {
                     continue;
                 }
                 assert_eq!(

@@ -61,28 +61,42 @@ fn places() -> &'static HashMap<&'static str, usize> {
 
 /// What a key ends in when its text is the Linux wording of the key without it. Linux desktops
 /// call the Recycle Bin the Trash, so `recycle.title_trash` holds what `recycle.title` says
-/// there (`locales/trash.yml`). The call sites ask for the plain key on both systems.
-const LINUX_SUFFIX: &str = "_trash";
+/// there (`locales/trash.yml`). macOS says Trash too. The call sites ask for the plain key.
+const TRASH_SUFFIX: &str = "_trash";
 
-/// For each key that has a Linux wording, the place of the key that holds it.
-fn linux_places() -> &'static HashMap<usize, usize> {
-    static LINUX: OnceLock<HashMap<usize, usize>> = OnceLock::new();
-    LINUX.get_or_init(|| {
+/// The same for what only macOS calls otherwise (`locales/finder.yml`).
+const FINDER_SUFFIX: &str = "_finder";
+
+/// The wordings this system shows in place of the plain keys, the one that wins last.
+const SYSTEM_SUFFIXES: &[&str] = if cfg!(target_os = "macos") {
+    &[TRASH_SUFFIX, FINDER_SUFFIX]
+} else if cfg!(target_os = "linux") {
+    &[TRASH_SUFFIX]
+} else {
+    &[]
+};
+
+/// For each key that has a wording of this system's, the place of the key that holds it.
+fn system_places() -> &'static HashMap<usize, usize> {
+    static SYSTEM: OnceLock<HashMap<usize, usize>> = OnceLock::new();
+    SYSTEM.get_or_init(|| {
         let places = places();
-        places
+        SYSTEM_SUFFIXES
             .iter()
-            .filter_map(|(key, at)| Some((*places.get(key.strip_suffix(LINUX_SUFFIX)?)?, *at)))
+            .flat_map(|suffix| {
+                places.iter().filter_map(move |(key, at)| {
+                    Some((*places.get(key.strip_suffix(suffix)?)?, *at))
+                })
+            })
             .collect()
     })
 }
 
-/// The text at `at` in `texts` as this system shows it: the Linux wording on Linux when the
-/// language has one, otherwise the text itself. `None` for a text the language doesn't have.
+/// The text at `at` in `texts` as this system shows it: its own wording when the language has
+/// one, otherwise the text itself. `None` for a text the language doesn't have.
 fn shown(texts: &[&'static str], at: usize) -> Option<&'static str> {
     let has = |at: usize| texts.get(at).copied().filter(|text| *text != NONE);
-    if cfg!(target_os = "linux")
-        && let Some(text) = linux_places().get(&at).and_then(|at| has(*at))
-    {
+    if let Some(text) = system_places().get(&at).and_then(|at| has(*at)) {
         return Some(text);
     }
     has(at)
@@ -136,6 +150,13 @@ fn text_in(locale: &str, key: &str) -> Cow<'static, str> {
 /// The interface texts, for [`text`] and what else asks `rust_i18n`.
 pub(crate) struct Packed;
 
+/// Whether `key` holds a system's wording of another key.
+fn is_wording(key: &str) -> bool {
+    [TRASH_SUFFIX, FINDER_SUFFIX]
+        .iter()
+        .any(|suffix| key.ends_with(suffix))
+}
+
 impl rust_i18n::Backend for Packed {
     fn available_locales(&self) -> Vec<Cow<'_, str>> {
         LANGUAGES
@@ -149,13 +170,13 @@ impl rust_i18n::Backend for Packed {
         shown(texts, *places().get(key)?).map(Cow::Borrowed)
     }
 
-    /// Every text but the Linux wordings, which show in place of the keys they belong to.
+    /// Every text but the other systems' wordings, which show in place of the keys they belong to.
     fn messages_for_locale(&self, locale: &str) -> Option<Vec<(Cow<'_, str>, Cow<'_, str>)>> {
         let texts = language(locale)?;
         Some(
             places()
                 .iter()
-                .filter(|(key, _)| !key.ends_with(LINUX_SUFFIX))
+                .filter(|(key, _)| !is_wording(key))
                 .filter_map(|(key, at)| Some((*key, shown(texts, *at)?)))
                 .map(|(key, text)| (Cow::Borrowed(key), Cow::Borrowed(text)))
                 .collect(),
@@ -169,8 +190,8 @@ mod tests {
 
     use super::*;
 
-    /// Every text of `locales/*.yml` comes out as written there, in every language; on Linux a
-    /// text that has a Linux wording comes out as that.
+    /// Every text of `locales/*.yml` comes out as written there, in every language; a text that
+    /// has a wording for this system comes out as that.
     #[test]
     fn every_text_comes_out_as_written() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/locales");
@@ -187,27 +208,43 @@ mod tests {
         assert_eq!(Packed.available_locales().len(), written.len());
         for (locale, texts) in written {
             assert!(texts.len() > 1000, "{locale} has {} texts", texts.len());
-            let mut linux_wordings = 0;
+            let mut wordings = 0;
             for (key, text) in &texts {
-                let linux = texts.get(&format!("{key}{LINUX_SUFFIX}"));
-                linux_wordings += usize::from(linux.is_some());
-                let expected = if cfg!(target_os = "linux") {
-                    linux.unwrap_or(text)
-                } else {
-                    text
-                };
+                wordings += usize::from(is_wording(key));
+                let expected = SYSTEM_SUFFIXES
+                    .iter()
+                    .rev()
+                    .find_map(|suffix| texts.get(&format!("{key}{suffix}")))
+                    .unwrap_or(text);
                 assert_eq!(
                     Packed.translate(&locale, key).as_deref(),
                     Some(expected.as_str()),
                     "{locale} {key}"
                 );
             }
-            assert!(linux_wordings > 0, "{locale} has no Linux wordings");
+            assert!(wordings > 0, "{locale} has no other wordings");
             let all = Packed.messages_for_locale(&locale).unwrap();
-            assert_eq!(all.len(), texts.len() - linux_wordings, "{locale}");
+            assert_eq!(all.len(), texts.len() - wordings, "{locale}");
         }
         assert_eq!(Packed.translate("en", "no.such.key"), None);
         assert_eq!(Packed.translate("xx", "conflict.go"), None);
+    }
+
+    /// macOS has its own names for the file manager and, as Linux does, for the Recycle Bin.
+    #[test]
+    fn macos_says_finder_and_trash() {
+        if !cfg!(target_os = "macos") {
+            return;
+        }
+        for (key, words) in [
+            ("menu.reveal_in_explorer", "Show in Finder"),
+            ("menu.open_in_explorer", "Open in Finder"),
+            ("error.reveal_failed", "Couldn't open Finder: %{error}"),
+            ("op.recycle", "Move to Trash"),
+            ("menu.extract_to", "Extract to “%{name}”"),
+        ] {
+            assert_eq!(text_in("en", key), words, "{key}");
+        }
     }
 
     /// A Linux wording stands for a key that exists and keeps its `%{placeholders}`, or the text
@@ -226,7 +263,10 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/locales");
         for (locale, texts) in rust_i18n_support::load_locales(dir, |_| false) {
             for (key, text) in &texts {
-                let Some(base) = key.strip_suffix(LINUX_SUFFIX) else {
+                let Some(base) = key
+                    .strip_suffix(TRASH_SUFFIX)
+                    .or_else(|| key.strip_suffix(FINDER_SUFFIX))
+                else {
                     continue;
                 };
                 let base_text = texts

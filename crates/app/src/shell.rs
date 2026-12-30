@@ -1222,6 +1222,11 @@ pub(crate) trait Shell: Send + Sync + 'static {
         let _ = (folder, owner);
         Err(ShellError::Unsupported)
     }
+    /// Whether Properties is the system's own window for what is on this computer (macOS:
+    /// Finder's Info), shown by [`Shell::show_properties`] in place of Arke's.
+    fn system_properties(&self) -> bool {
+        false
+    }
     /// Windows' own Properties window for `paths`, with the pages only Windows has (security,
     /// sharing, previous versions, ...). Background thread.
     fn show_properties(

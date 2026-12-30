@@ -181,6 +181,24 @@ impl Shell for SystemShell {
         Ok(shown?)
     }
 
+    fn system_properties(&self) -> bool {
+        true
+    }
+
+    /// Finder's "Get Info" window for each of `paths`, asked for by the service Finder offers to
+    /// every app: it needs no permission to control Finder.
+    fn show_properties(
+        &self,
+        paths: &[PathBuf],
+        _owner: Option<WindowRef>,
+    ) -> Result<(), ShellError> {
+        if services::perform("Finder/Show Info", paths) {
+            Ok(())
+        } else {
+            Err(std::io::Error::other("Finder did not show the information").into())
+        }
+    }
+
     fn open_terminal(&self, dir: &Path) -> Result<(), ShellError> {
         Ok(system::open_terminal(dir)?)
     }

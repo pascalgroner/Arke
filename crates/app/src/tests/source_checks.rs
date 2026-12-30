@@ -237,9 +237,14 @@ fn assert_every_text_is_used<'a>(
                 .is_some_and(|base| named.contains(base))
             || KEYS_NOT_SPELLED_OUT.iter().any(|(listed, _)| *listed == key)
     };
-    // `_trash`: the Linux wording of the key without it (`texts.rs`).
+    // `_trash` and `_finder`: a system's wording of the key without it (`texts.rs`).
     let unused: Vec<&String> = defined
-        .filter(|key| !asked(key) && !key.strip_suffix("_trash").is_some_and(asked))
+        .filter(|key| {
+            let base = key
+                .strip_suffix("_trash")
+                .or_else(|| key.strip_suffix("_finder"));
+            !asked(key) && !base.is_some_and(asked)
+        })
         .collect();
     assert!(
         unused.is_empty(),
@@ -1601,8 +1606,8 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "a write in progress; never drawn",
     ),
     (
-        "texts.rs LINUX",
-        "which keys have a Linux wording, worked out once; never changes",
+        "texts.rs SYSTEM",
+        "which keys have a wording of this system, worked out once; never changes",
     ),
     (
         "texts.rs PLACES",

@@ -7,12 +7,13 @@
 use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::sync::mpsc;
 
+use block2::RcBlock;
 use objc2::rc::autoreleasepool;
-use objc2::sel;
-use objc2_app_kit::NSWorkspace;
-use objc2_foundation::{NSFileManager, NSObjectProtocol as _, NSString, NSURL};
+use objc2::{MainThreadMarker, msg_send, sel};
+use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWorkspace};
+use objc2_foundation::{NSArray, NSFileManager, NSObjectProtocol as _, NSString, NSURL};
 
 /// An app, by where it is and what Finder calls it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,27 +78,47 @@ pub fn for_file(path: &Path) -> Vec<App> {
         .collect()
 }
 
-/// Asks the user for an app, in the system's own dialog; `None` when they cancel. Waits for the
-/// answer.
+/// Asks the user for an app, in the system's own panel; `None` when they cancel. Waits for the
+/// answer, so it is not for the main thread, where the panel is shown.
+///
+/// The panel is Arke's own: one asked of another program (`osascript`) comes up without the
+/// keyboard, as macOS no longer lets that program take it.
 pub fn choose() -> io::Result<Option<PathBuf>> {
-    /// A fixed script: nothing of a file or its name goes into it.
-    const ASK: &str = "POSIX path of (choose file of type {\"com.apple.application-bundle\"} \
-                       default location (path to applications folder))";
-    let out = Command::new("/usr/bin/osascript")
-        .args(["-e", ASK])
-        .output()?;
-    if out.status.success() {
-        let path = String::from_utf8_lossy(&out.stdout);
-        let path = path.trim_end_matches(['\n', '/']);
-        return Ok((!path.is_empty()).then(|| PathBuf::from(path)));
+    if MainThreadMarker::new().is_some() {
+        return Err(io::Error::other(
+            "the app panel was asked for on the main thread",
+        ));
     }
-    let error = String::from_utf8_lossy(&out.stderr);
-    // AppleScript's "user canceled".
-    if error.contains("-128") {
-        Ok(None)
-    } else {
-        Err(io::Error::other(error.trim().to_owned()))
-    }
+    let (tx, rx) = mpsc::sync_channel(1);
+    dispatch2::DispatchQueue::main().exec_async(move || ask_here(tx));
+    rx.recv().map_err(io::Error::other)
+}
+
+/// Shows the panel and sends what is picked to `tx`.
+fn ask_here(tx: mpsc::SyncSender<Option<PathBuf>>) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(
+        "/Applications",
+    ))));
+    panel.setAllowsMultipleSelection(false);
+    // An app is a folder, which the panel takes as one file.
+    panel.setCanChooseDirectories(false);
+    let types = NSArray::from_retained_slice(&[NSString::from_str("app")]);
+    // SAFETY: `-[NSSavePanel setAllowedFileTypes:]` takes an array of extensions.
+    let () = unsafe { msg_send![&*panel, setAllowedFileTypes: &*types] };
+    let asked = panel.clone();
+    let done = RcBlock::new(move |answer: NSModalResponse| {
+        let path = (answer == NSModalResponseOK)
+            .then(|| asked.URL()?.path())
+            .flatten()
+            .map(|path| PathBuf::from(path.to_string()));
+        // Nobody waits only when Arke is closing.
+        let _ = tx.send(path);
+    });
+    panel.beginWithCompletionHandler(&done);
 }
 
 #[cfg(test)]
