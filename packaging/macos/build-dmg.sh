@@ -9,6 +9,9 @@
 # MACOS_NOTARY_KEYCHAIN names the keychain that holds the profile, if not the default one.
 # MACOS_BUNDLE_ID sets the app's ID. A published build needs its own name, logo and ID
 # (TRADEMARK.md); the defaults here are for builds that stay with you.
+# Releases (CI): ARKE_BUILD_NUMBER makes the version <version>.<number>, and ARKE_RELEASES_REPO
+# (owner/name) is where the built app looks for updates. With ARKE_RELEASE_TAG too, what an update
+# needs is written beside the disk image: the app as a zip, its checksum and version.json.
 set -euo pipefail
 
 build=1 package=1
@@ -24,7 +27,13 @@ target=${CARGO_TARGET_DIR:-$PWD/target}
 out=$target/macos
 app=$out/Arke.app
 bundle_id=${MACOS_BUNDLE_ID:-local.arke.macos}
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+short=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+version=$short build_number=$short
+if [ -n "${ARKE_BUILD_NUMBER:-}" ]; then
+  build_number=$ARKE_BUILD_NUMBER
+  version=$short.$build_number
+  export ARKE_VERSION=$version ARKE_CHANNEL=stable
+fi
 
 installed=$(rustup target list --installed)
 binaries=()
@@ -69,8 +78,8 @@ cat >"$app/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>arke</string>
   <key>CFBundleIconFile</key><string>arke</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleShortVersionString</key><string>$short</string>
+  <key>CFBundleVersion</key><string>$build_number</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -113,5 +122,14 @@ else
   echo "not notarised: set MACOS_NOTARY_PROFILE before giving the files to anyone"
 fi
 rm -rf "$out/stage" "$out/icon.iconset" "$out/notary.log"
+if [ -n "${ARKE_BUILD_NUMBER:-}" ] && [ -n "${ARKE_RELEASES_REPO:-}" ] && [ -n "${ARKE_RELEASE_TAG:-}" ]; then
+  # What a running Arke downloads to update itself (update.rs), made after stapling.
+  zip=arke-$version-macos.zip
+  ditto -c -k --keepParent "$app" "$out/$zip"
+  (cd "$out" && shasum -a 256 "$zip" >"$zip.sha256")
+  printf '{\n  "version": "%s",\n  "released": "%s",\n  "release_url": "https://github.com/%s/releases/tag/%s",\n  "size": %s\n}\n' \
+    "$version" "$(date -u +%F)" "$ARKE_RELEASES_REPO" "$ARKE_RELEASE_TAG" "$(stat -f %z "$out/$zip")" \
+    >"$out/version.json"
+fi
 shasum -a 256 "$dmg"
 echo "done: $dmg ($(lipo -archs "$app/Contents/MacOS/arke"))"

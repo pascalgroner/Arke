@@ -6,7 +6,9 @@
 //! Trash, the clipboard, and what else the file view asks of the system.
 
 pub mod apps;
+pub mod bundle;
 pub mod clipboard;
+pub mod http;
 pub mod icons;
 pub mod quick_look;
 pub mod services;

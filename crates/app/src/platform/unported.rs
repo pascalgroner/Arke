@@ -298,7 +298,7 @@ pub(crate) mod tray {
 
 /// HTTPS GETs: Arke has no HTTP stack of its own, and the system's isn't wired up here, so every
 /// request fails.
-#[cfg(not(target_os = "linux"))] // Ported: `linux/http.rs`.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))] // Ported: `linux/http.rs`, macOS.
 pub(crate) mod http {
     use crate::platform::http::HttpError;
 

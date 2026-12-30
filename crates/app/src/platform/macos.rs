@@ -10,5 +10,5 @@ use super::file_ops;
 pub(crate) mod shell;
 pub(crate) mod sys;
 
-pub(crate) use super::unported::{SharedTexture, VirtualDrop, http, takeover, tray};
+pub(crate) use super::unported::{SharedTexture, VirtualDrop, takeover, tray};
 pub(crate) use shell::SystemShell;

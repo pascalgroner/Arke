@@ -787,6 +787,7 @@ pub(crate) const fn replaced_program() -> Option<PathBuf> {
 
 /// Waits for the process `pid` to end: not told here, so it returns at once.
 #[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
+#[cfg(not(target_os = "macos"))] // Ported: `macos/sys.rs`.
 pub(crate) fn wait_for_process(_pid: u32, _timeout: Duration) {}
 
 /// `command` starts without any console: consoles aren't the system's here, it is left as it is.

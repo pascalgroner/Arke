@@ -38,6 +38,8 @@ pub(crate) const AFTER_UPDATE_ARG: &str = "--after-update";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Version {
     core: (u64, u64, u64),
+    /// The fourth number of a build of the macOS fork (`0.15.2.123`); 0 without one.
+    build: u64,
     pre: Vec<String>,
 }
 
@@ -54,8 +56,10 @@ impl Version {
         else {
             return None;
         };
+        let build = parts.next().and_then(Result::ok).unwrap_or(0);
         Some(Self {
             core: (a, b, c),
+            build,
             pre,
         })
     }
@@ -78,29 +82,32 @@ impl PartialOrd for Version {
 
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.core.cmp(&other.core).then_with(|| {
-            // No pre-release tag ranks higher; otherwise compare segment by segment (numbers
-            // numerically).
-            match (self.pre.is_empty(), other.pre.is_empty()) {
-                (true, true) => Ordering::Equal,
-                (true, false) => Ordering::Greater,
-                (false, true) => Ordering::Less,
-                (false, false) => {
-                    for (a, b) in self.pre.iter().zip(&other.pre) {
-                        let order = match (a.parse::<u64>(), b.parse::<u64>()) {
-                            (Ok(x), Ok(y)) => x.cmp(&y),
-                            (Ok(_), Err(_)) => Ordering::Less,
-                            (Err(_), Ok(_)) => Ordering::Greater,
-                            (Err(_), Err(_)) => a.cmp(b),
-                        };
-                        if order != Ordering::Equal {
-                            return order;
+        self.core
+            .cmp(&other.core)
+            .then(self.build.cmp(&other.build))
+            .then_with(|| {
+                // No pre-release tag ranks higher; otherwise compare segment by segment (numbers
+                // numerically).
+                match (self.pre.is_empty(), other.pre.is_empty()) {
+                    (true, true) => Ordering::Equal,
+                    (true, false) => Ordering::Greater,
+                    (false, true) => Ordering::Less,
+                    (false, false) => {
+                        for (a, b) in self.pre.iter().zip(&other.pre) {
+                            let order = match (a.parse::<u64>(), b.parse::<u64>()) {
+                                (Ok(x), Ok(y)) => x.cmp(&y),
+                                (Ok(_), Err(_)) => Ordering::Less,
+                                (Err(_), Ok(_)) => Ordering::Greater,
+                                (Err(_), Err(_)) => a.cmp(b),
+                            };
+                            if order != Ordering::Equal {
+                                return order;
+                            }
                         }
+                        self.pre.len().cmp(&other.pre.len())
                     }
-                    self.pre.len().cmp(&other.pre.len())
                 }
-            }
-        })
+            })
     }
 }
 
@@ -275,13 +282,91 @@ fn pick_for(json: &str, channel: Channel, current: &Version, suffix: &str) -> Op
     best.map(|(_, r)| r)
 }
 
+/// Whether updates replace the macOS app bundle. Tests run Windows' and Linux's ways everywhere.
+const MAC_APP: bool = cfg!(all(target_os = "macos", not(test)));
+/// What follows `arke-<version>` in the name of the macOS app's zip.
+const MAC_SUFFIX: &str = "-macos.zip";
+
+/// The app bundle this program runs from, on a Mac.
+pub(crate) fn own_app() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        arke_platform::macos::bundle::of(&std::env::current_exe().ok()?)
+    }
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
+/// Checks the app in the zip `file`, or with `put` puts it where the running one is.
+fn mac_app_update(file: &Path, put: bool) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use arke_platform::macos::bundle;
+        let version = file
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| downloaded_number(n, MAC_SUFFIX))
+            .ok_or(std::io::ErrorKind::InvalidInput)?;
+        let app = own_app().ok_or(std::io::ErrorKind::Unsupported)?;
+        if put {
+            bundle::replace(file, version, &app)
+        } else {
+            bundle::check(file, version, &app)
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (file, put);
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// The release a macOS `version.json` names, if it is newer than `current`. The file is not
+/// trusted: only pages and files of `repo`'s own releases are taken.
+fn pick_from_version_file(json: &str, repo: &str, current: &Version) -> Option<Release> {
+    let info: serde_json::Value = serde_json::from_str(json).ok()?;
+    let version = info["version"].as_str()?;
+    if Version::parse(version)? <= *current {
+        return None;
+    }
+    let page = info["release_url"].as_str()?;
+    let tag = page.strip_prefix(&format!("https://github.com/{repo}/releases/tag/"))?;
+    // Both go into a URL, and the version into a file name.
+    let plain = |s: &str| {
+        !s.contains("..")
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    };
+    if !plain(tag) || !plain(version) {
+        return None;
+    }
+    let name = format!("arke-{version}{MAC_SUFFIX}");
+    let url = format!("https://github.com/{repo}/releases/download/{tag}/{name}");
+    Some(Release {
+        version: version.to_owned(),
+        sha_url: Some(format!("{url}.sha256")),
+        sig_url: String::new(),
+        exe_url: url,
+        exe_name: name,
+        size: info["size"].as_u64().unwrap_or(0),
+        notes: String::new(),
+        page: page.to_owned(),
+    })
+}
+
 /// Check once (background thread): `Ok(None)` means up to date.
 pub(crate) fn check(channel: Channel) -> Result<Option<Release>, UpdateError> {
     let repo = build_info::RELEASES_REPO;
-    if repo.is_empty() {
+    if repo.is_empty() || (MAC_APP && own_app().is_none()) {
         return Err(UpdateError::NoSource);
     }
     let current = Version::parse(build_info::VERSION).ok_or(UpdateError::BadVersion)?;
+    // The macOS builds publish a version file with each release: no API, no channels.
+    if MAC_APP {
+        let url = format!("https://github.com/{repo}/releases/latest/download/version.json");
+        let json = routed_text(&url, &[])?;
+        return Ok(pick_from_version_file(&json, repo, &current));
+    }
     let found = match routed_text(
         &format!("https://api.github.com/repos/{repo}/releases?per_page=30"),
         &["Accept: application/vnd.github+json"],
@@ -482,7 +567,9 @@ pub(crate) fn updates_dir() -> Option<PathBuf> {
 /// The extension of the release asset `name` (or of the assets ending in `name`): what `.part`
 /// stands in for while it downloads.
 fn asset_extension(name: &str) -> &'static str {
-    if name.ends_with(TARBALL_EXTENSION) {
+    if name.ends_with(MAC_SUFFIX) {
+        ".zip"
+    } else if name.ends_with(TARBALL_EXTENSION) {
         TARBALL_EXTENSION
     } else {
         ".exe"
@@ -551,6 +638,10 @@ pub(crate) fn download_to(
                 })?;
             }
         }
+        // The app's zip carries Apple's signature, checked once it is whole (below).
+        if MAC_APP {
+            break (std::fs::read(&part)?, String::new());
+        }
         // Nothing is installed without Arke's signature for this very file and version.
         let signature = if direct {
             signature_direct(&release.sig_url)?
@@ -591,6 +682,11 @@ pub(crate) fn download_to(
     let _ = std::fs::remove_file(&target);
     std::fs::write(signature_path(&target), signature)?;
     std::fs::rename(&part, &target)?;
+    if MAC_APP && let Err(err) = mac_app_update(&target, false) {
+        log::warn!("update: {}: {err}", release.exe_name);
+        remove_download(&target);
+        return Err(UpdateError::BadSignature);
+    }
     Ok(target)
 }
 
@@ -618,6 +714,14 @@ pub(crate) struct Checked {
 /// version its name says. A file that doesn't pass is deleted. Reads the whole file: background
 /// thread.
 pub(crate) fn check_download(file: &Path) -> Result<Checked, UpdateError> {
+    if MAC_APP {
+        let held = mac_app_update(file, false).and_then(|()| open_held(file));
+        return held.map(|held| Checked { _file: held }).map_err(|err| {
+            log::warn!("update: {}: {err}", file.display());
+            remove_download(file);
+            UpdateError::BadSignature
+        });
+    }
     check_download_with(file, &asset_suffix(), &crate::update_sig::verify)
 }
 
@@ -684,7 +788,11 @@ pub(crate) fn install(new_exe: &Path) -> Result<PathBuf, UpdateError> {
 /// held by it. The download stays, so [`roll_back`] undoes all of it. Returns the new exe's path.
 pub(crate) fn put_in(new_exe: &Path) -> Result<PathBuf, UpdateError> {
     let me = crate::paths::own_exe()?;
-    swap_in(new_exe, &me)?;
+    if MAC_APP {
+        mac_app_update(new_exe, true).map_err(UpdateError::Replace)?;
+    } else {
+        swap_in(new_exe, &me)?;
+    }
     Ok(me)
 }
 
@@ -920,6 +1028,10 @@ pub(crate) fn clean_up_old() -> Option<PathBuf> {
     if let Ok(me) = crate::paths::own_exe() {
         delete_old(&me);
     }
+    #[cfg(target_os = "macos")]
+    if MAC_APP && let Some(app) = own_app() {
+        arke_platform::macos::bundle::delete_old(&app);
+    }
     let current = Version::parse(build_info::VERSION)?;
     let (dir, suffix) = (updates_dir()?, asset_suffix());
     *FAILED_SETUPS.lock() = failed_setups(&dir, &current, &suffix);
@@ -967,7 +1079,9 @@ fn failed_setups(dir: &Path, current: &Version, suffix: &str) -> Vec<String> {
 /// exe (`.exe`, `-arm64.exe`), or the installer's (`-setup.exe`) when the installer put it here;
 /// elsewhere the tarball for this system and processor (`-linux-x86_64.tar.gz`).
 pub(crate) fn asset_suffix() -> String {
-    if !cfg!(windows) {
+    if MAC_APP {
+        MAC_SUFFIX.to_owned()
+    } else if !cfg!(windows) {
         let (os, arch) = (std::env::consts::OS, std::env::consts::ARCH);
         format!("-{os}-{arch}{TARBALL_EXTENSION}")
     } else if installed_by_setup() {
@@ -1782,6 +1896,10 @@ pub(crate) fn watch_installer(rx: SetupExit, cx: &mut App) {
 /// Undoes [`install`] when the new exe can't be started (antivirus software often blocks a new,
 /// unsigned exe): the running version's file goes back to `exe`, the new one is dropped.
 pub(crate) fn roll_back(exe: &Path) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    if MAC_APP && let Some(app) = arke_platform::macos::bundle::of(exe) {
+        return arke_platform::macos::bundle::roll_back(&app);
+    }
     roll_back_with(&DiskSteps, exe)
 }
 
@@ -3043,5 +3161,48 @@ mod tests {
         assert!(!setup_install_at(&exe));
         std::fs::write(dir.join(SETUP_UNINSTALLER), b"").unwrap();
         assert!(setup_install_at(&exe));
+    }
+}
+
+#[cfg(test)]
+mod version_file_tests {
+    use super::*;
+
+    const REPO: &str = "me/arke";
+
+    fn file(version: &str, page: &str) -> String {
+        format!(r#"{{"version":"{version}","release_url":"{page}","size":7}}"#)
+    }
+
+    fn pick(json: &str) -> Option<Release> {
+        pick_from_version_file(json, REPO, &Version::parse("0.15.2.10").unwrap())
+    }
+
+    #[test]
+    fn a_later_build_of_the_same_version_is_newer() {
+        let page = "https://github.com/me/arke/releases/tag/mac-v0.15.2.11";
+        let release = pick(&file("0.15.2.11", page)).unwrap();
+        assert_eq!(release.exe_name, "arke-0.15.2.11-macos.zip");
+        assert_eq!(
+            release.exe_url,
+            "https://github.com/me/arke/releases/download/mac-v0.15.2.11/arke-0.15.2.11-macos.zip"
+        );
+        assert_eq!(release.size, 7);
+        assert!(pick(&file("0.15.2.10", page)).is_none(), "this one");
+        assert!(pick(&file("0.15.2", page)).is_none(), "older");
+    }
+
+    #[test]
+    fn only_the_forks_own_releases_are_followed() {
+        for page in [
+            "https://github.com/other/arke/releases/tag/mac-v1",
+            "https://example.com/me/arke/releases/tag/mac-v1",
+            "https://github.com/me/arke/releases/tag/../../x",
+        ] {
+            assert!(pick(&file("0.16.0.1", page)).is_none(), "{page}");
+        }
+        let page = "https://github.com/me/arke/releases/tag/mac-v1";
+        assert!(pick(&file("0.16.0.1/..", page)).is_none());
+        assert!(pick("not json").is_none());
     }
 }

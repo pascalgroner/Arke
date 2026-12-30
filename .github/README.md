@@ -8,8 +8,10 @@ official and not supported by Koimsurai.
 
 ## Download
 
-**macOS:** there is no download yet. A signed and notarised `Arke.app` and DMG are planned
-([release plan](../docs/macos-release.md)). Until then, build it from source.
+**macOS:** [**Latest release**](https://github.com/pascalgroner/Arke/releases/latest): open the DMG and drag
+Arke into Applications. The app is signed and notarised, universal (Apple silicon and Intel), macOS 13 or newer. An
+installed copy [updates itself](../docs/macos.md#updates). If the release page is empty, nothing is published yet:
+build from source as below.
 
 **Windows:** use the original, from
 [Koimsurai/Arke releases](https://github.com/Koimsurai/Arke/releases/latest). This fork makes no Windows builds.

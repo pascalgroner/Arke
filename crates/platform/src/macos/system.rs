@@ -173,6 +173,21 @@ pub fn mount_points() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Waits, at most `timeout`, until the process `pid` has ended. Blocks.
+pub fn wait_for_process(pid: u32, timeout: std::time::Duration) {
+    let Ok(pid) = libc::pid_t::try_from(pid) else {
+        return;
+    };
+    let end = std::time::Instant::now() + timeout;
+    while std::time::Instant::now() < end {
+        // SAFETY: signal 0 sends nothing, it only says whether the process is there.
+        if unsafe { libc::kill(pid, 0) } != 0 {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 /// Unmounts and ejects the disk or share mounted at `root`, as Finder's Eject does. Refused
 /// while a program holds it. Background thread.
 pub fn eject(root: &Path) -> io::Result<()> {

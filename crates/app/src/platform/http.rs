@@ -13,8 +13,39 @@ pub(super) fn user_agent() -> String {
     format!("Arke/{}", crate::build_info::VERSION)
 }
 
+// macOS: `arke_platform::macos::http`.
+#[cfg(target_os = "macos")]
+use arke_platform::macos::http as mac;
+
+/// GETs `url` and returns the body as text.
+#[cfg(target_os = "macos")]
+pub(crate) fn get_text(url: &str, headers: &[&str]) -> Result<String, HttpError> {
+    mac::get_text_via(&user_agent(), url, headers, None)
+}
+
+/// [`get_text`] through the HTTP proxy `proxy` (`host:port`) when given.
+#[cfg(target_os = "macos")]
+pub(crate) fn get_text_via(
+    url: &str,
+    headers: &[&str],
+    proxy: Option<&str>,
+) -> Result<String, HttpError> {
+    mac::get_text_via(&user_agent(), url, headers, proxy)
+}
+
+/// GETs `url` into `file`, from the start; `progress` returns `false` to stop.
+#[cfg(target_os = "macos")]
+pub(crate) fn get_resumed_via(
+    url: &str,
+    file: &mut std::fs::File,
+    progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
+    proxy: Option<&str>,
+) -> Result<(), HttpError> {
+    mac::get_resumed_via(&user_agent(), url, file, progress, proxy)
+}
+
 // Where Arke isn't ported: every request fails.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) use super::port::http::{get_resumed_via, get_text, get_text_via};
 
 /// GETs `url` and returns the body as text.

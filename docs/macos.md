@@ -91,6 +91,20 @@ Following needs txtkit 0.9.154 or newer (the `--follow` option). The two command
 rename them or give them shortcuts in **Settings › Context menu**. Both are there only while the integration is on:
 **Remove from menu** at the same place takes them away. If you move txtkit, remove them and add them again.
 
+## Updates
+
+A copy from a [release](https://github.com/pascalgroner/Arke/releases/latest) looks for a newer one of this fork
+shortly after it starts and then about once an hour, downloads it in the background and puts it in when Arke quits.
+**Settings › About** has **Check for updates**, the switch for automatic updates, and **Restart** when one is ready.
+
+- Arke reads `version.json` of the latest release; the request carries nothing about you.
+- A download goes in only when macOS accepts its signature and notarisation, it is signed by the same developer as
+  the running app, and it is the version asked for. Otherwise it is deleted and Arke stays as it is.
+- The app is replaced where it is, so your account needs write access to that folder. The previous one stays beside
+  it as `Arke.app.old` until the next start.
+- The channel choice (stable, RC, nightly) has no effect: this fork publishes one kind of release.
+- A copy you built yourself has no update source and never looks.
+
 ## Different from the Windows version
 
 | Area | Windows | macOS |
@@ -100,7 +114,7 @@ rename them or give them shortcuts in **Settings › Context menu**. Both are th
 | Finding files | Arke's own name index over whole drives | Spotlight |
 | Replace the system's file manager | Win+E and folders can open in Arke | Not possible |
 | Tray icon and global shortcut | Yes | No |
-| Updates | Checked and installed by Arke | No update check; take a newer build |
+| Updates | Signed with Arke's update key, the program file is replaced | Signed and notarised by Apple, the app is replaced; no channels, no release notes in Arke ([Updates](#updates)) |
 | Dragging with a modifier key | Ctrl copies, Shift moves, Alt asks | Option copies, Cmd moves, Control asks |
 | Terminal | Windows Terminal | Terminal.app; add others as custom commands |
 | Settings and logs | `%APPDATA%\Arke`, `%LOCALAPPDATA%\Arke` | `~/.config/arke`, `~/.local/state/arke`, `~/.cache/arke` |
@@ -119,3 +133,31 @@ rename them or give them shortcuts in **Settings › Context menu**. Both are th
 | Other packages, such as `.photoslibrary` or `.pages` folders | Open as ordinary folders |
 
 Dragging files from Finder into Arke and the right-click menus have not been tried thoroughly yet.
+
+## Still to port from Windows
+
+Ordered from least to most work. Sizes are estimates.
+
+| # | Function | On the Mac today | What it takes | Size |
+| --- | --- | --- | --- | --- |
+| 1 | Remembered passwords for servers | Asked again each time | Keychain | small |
+| 2 | WebDAV places | No connection | An HTTPS transport with methods and sign-in, as Linux has | small to medium |
+| 3 | Recent files | Missing | Spotlight query | small to medium |
+| 4 | Properties: file and media details | Basic facts only | Spotlight metadata and a panel section | small to medium |
+| 5 | Share | Missing | The system's share menu (AirDrop, Mail) | small to medium |
+| 6 | PDF and video thumbnails | Icons | Quick Look thumbnails | medium |
+| 7 | Aliases and links | Aliases not followed, none created | Bookmark data | medium |
+| 8 | Start at login, Dock menu with pinned and recent folders | Missing | Login item and the app's Dock menu | medium |
+| 9 | New file from templates | Missing | A templates folder and the menu | medium |
+| 10 | One running Arke, opening folders in its window | Every start is its own program | A local socket and Apple events | medium |
+| 11 | Connect to an SMB server, disconnect | Only shares Finder mounted | NetFS with its sign-in dialog | medium |
+| 12 | Trash shown inside Arke, Put Back, empty | Open in Finder, undo only | Reading the Trash and where items came from (needs Full Disk Access) | medium to large |
+| 13 | Drag files out into other applications | Copy and paste | AppKit drag source behind GPUI | large |
+| 14 | Menu bar icon and global shortcut | Missing | Status item, hot key, a resident program (needs 10) | large |
+| 15 | iCloud status, download and remove download | Missing | File Provider states, badges and menu | large |
+| 16 | Video player inside Arke | System Quick Look panel | A video host drawing into GPUI | large |
+| 17 | Fast name index over whole drives | Spotlight | A service with FSEvents, like `arke-indexd` | very large |
+
+Not planned: taking over the system's file manager (macOS does not allow it), Explorer's shell extensions and other
+Windows-only parts (drive letters, BitLocker, Scoop and winget).
+

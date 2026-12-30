@@ -25,10 +25,29 @@ jobs:
   dmg:
     runs-on: macos-15
     timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # All of it: the number of commits is the build number.
+          fetch-depth: 0
+      # The version of this build, <version>.<commits>, and the release it would be. A tag
+      # pushed by hand keeps its name.
+      - name: version
+        run: |
+          short=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          number=$(git rev-list --count HEAD)
+          tag=mac-v$short.$number
+          [ "$GITHUB_REF_TYPE" != tag ] || tag=$GITHUB_REF_NAME
+          {
+            echo "ARKE_BUILD_NUMBER=$number"
+            echo "ARKE_RELEASE_TAG=$tag"
+            echo "ARKE_RELEASES_REPO=$GITHUB_REPOSITORY"
+          } >>"$GITHUB_ENV"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+        id: version
       - name: tools
         run: |
           brew install librsvg
@@ -55,7 +74,7 @@ jobs:
           xcrun stapler validate target/macos/Arke.app
           spctl -a -vv -t open --context context:primary-signature target/macos/*.dmg
           target/macos/Arke.app/Contents/MacOS/arke --version
-          (cd target/macos && shasum -a 256 ./*.dmg >SHA256SUMS)
+          (cd target/macos && shasum -a 256 *.dmg *.zip >SHA256SUMS)
       - name: remove the signing keychain
         if: always()
         run: packaging/macos/ci-keychain.sh delete
@@ -66,4 +85,28 @@ jobs:
           path: |
             target/macos/*.dmg
             target/macos/SHA256SUMS
+            target/macos/*.zip
+            target/macos/*.zip.sha256
+            target/macos/version.json
           if-no-files-found: error
+
+  # A release for a mac-v* tag or a run started by hand, only with MACOS_PUBLISH "true". It is
+  # marked latest: README.md links it and installed copies read its version.json.
+  release:
+    needs: dmg
+    if: vars.MACOS_PUBLISH == 'true' && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arke-macos
+          path: dist
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.dmg.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Arke for macOS ${TAG#mac-v}" --generate-notes --latest

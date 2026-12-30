@@ -952,7 +952,10 @@ impl Host for RealHost {
     }
 
     fn can_update(&self) -> bool {
-        !build_info::RELEASES_REPO.is_empty() && update::package_manager().is_none()
+        !build_info::RELEASES_REPO.is_empty()
+            && update::package_manager().is_none()
+            // A Mac copy updates its app bundle: a program on its own has none.
+            && (!cfg!(all(target_os = "macos", not(test))) || update::own_app().is_some())
     }
 
     fn download(&self, release: Release, stop: Arc<AtomicBool>, tx: flume::Sender<Report>) {

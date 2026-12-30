@@ -1,16 +1,32 @@
 # Plan: signed macOS downloads built by CI
 
-Goal: a tag builds a universal `Arke.app` and a DMG, signed with a Developer ID, notarised by Apple
-and attached to a release of this fork. The build workflow exists; releases are not made yet.
+A universal `Arke.app` and a DMG, signed with a Developer ID and notarised by Apple, attached to a release of
+this fork, which installed copies update themselves from. The workflow does all of it; publishing is switched off
+until the name is settled.
 
 ## The build on GitHub
 
-`.github/workflows/release-macos.yml` runs on a push to `macos` (not for documentation alone), on a `mac-v*` tag and by hand (Actions ›
-release-macos). It builds for Apple silicon and Intel, signs, notarises and checks the app and the DMG. The signing
-key is added only after the build, in a keychain that is removed at the end.
+`.github/workflows/release-macos.yml` runs on a push to `macos` (not for documentation alone), on a `mac-v*` tag and
+by hand (Actions › release-macos). It builds for Apple silicon and Intel, signs, notarises and checks the app and the
+DMG. The signing key is added only after the build, in a keychain that is removed at the end.
 
-The files can be downloaded from the run only when the repository variable `MACOS_PUBLISH` is `true`. Leave it unset
-until the name is settled. Attaching them to a release is still to be written.
+The version is `<version in Cargo.toml>.<number of commits>`, for example `0.15.2.1234`, so each release is newer
+than the one before without editing a file.
+
+With the repository variable `MACOS_PUBLISH` set to `true`, the files can be downloaded from the run, and a `mac-v*`
+tag or a run by hand makes a release, marked as latest:
+
+| File | For |
+| --- | --- |
+| `Arke-<version>-macos.dmg` | people installing it |
+| `arke-<version>-macos.zip` and `.sha256` | installed copies updating themselves |
+| `version.json` | the update check: version, date, release page, size. Written by the build, never by hand |
+| `SHA256SUMS` | checking a download |
+
+A push to `macos` only builds and checks. Leave `MACOS_PUBLISH` unset until the name is settled.
+
+To release: Actions › release-macos › Run workflow on `macos`. Then check that the release is marked latest and has
+the files above, and that an installed older copy finds it (**Settings › About › Check for updates**).
 
 The other workflows are the original project's (Windows and Linux); keep them disabled on the fork.
 
@@ -68,24 +84,23 @@ Never put any of them into the repository.
 When storing the `.p12`, check first that the file exists (`test -s file && base64 -i file | gh secret set …`):
 a missing file would otherwise be stored as an empty secret without an error.
 
-## Work in the repository
+## Still open before the first release
 
-| Step | Contents | Size |
-| --- | --- | --- |
-| 1. Rebrand | Name, icon, bundle ID, links in About; update check off or pointing to this fork | medium |
-| 2. Bundle | `Info.plist` (version from `Cargo.toml`, folder access texts), `.icns`, packaging script; `arke` launcher included | medium |
-| 3. Universal build | `aarch64-apple-darwin` and `x86_64-apple-darwin`, joined with `lipo` | small |
-| 4. Sign and notarise | Hardened runtime and timestamp; notarise and staple the app, then pack the DMG, sign, notarise and staple it | medium |
-| 5. Workflow | `release-macos.yml`: temporary keychain, checks, build, sign, release with checksums | medium |
-| 6. Documents | Download section of the README, third-party licences, release notes | small |
+| Step | Size |
+| --- | --- |
+| Name, icon, bundle ID and links in About | medium |
+| Release notes for people (the release now lists the commits) | small |
+| Third-party licenses checked for the macOS build | small |
 
 ## Rules for the workflow
 
-- It runs on tags `mac-v*` and by hand. The upstream `release.yml` takes `v*` tags, so the two never start each other.
-- Secrets are only given to tag and manual runs, never to pull requests. A tag without the signing settings fails,
-  so no unsigned file is released.
+- Releases come from `mac-v*` tags and runs by hand. The upstream `release.yml` takes `v*` tags, so the two never
+  start each other.
+- Secrets are only given to push, tag and manual runs, never to pull requests. A tag without the signing settings
+  fails, so no unsigned file is released.
 - The certificate goes into a keychain made for the run and deleted at its end.
-- The release links the tagged source, as the AGPL requires.
+- Only the release job may write to the repository.
+- The release is made from the built commit, as the AGPL requires the source to be linked.
 
 ## Test before the first release
 
@@ -95,3 +110,4 @@ a missing file would otherwise be stored as an empty secret without an error.
    and "Choose another app", Trash, and settings written outside the bundle. The hardened runtime can break what
    works unsigned.
 4. Check the dependencies for known vulnerabilities; advisories are open today.
+5. Install the first release, make a second one, and let the first update itself to it.

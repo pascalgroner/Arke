@@ -8,6 +8,12 @@ use std::path::{Path, PathBuf};
 
 pub(crate) use super::super::unported::sys::*;
 
+/// Waits, at most `timeout`, until the process `pid` has ended: the new version started by an
+/// update waits for the old one.
+pub(crate) fn wait_for_process(pid: u32, timeout: std::time::Duration) {
+    arke_platform::macos::system::wait_for_process(pid, timeout);
+}
+
 /// Where the file systems are mounted now: the volumes thumbnails and icons read from files go by
 /// (`media::mount_root`). Background thread.
 pub(crate) fn mount_points() -> Vec<PathBuf> {
