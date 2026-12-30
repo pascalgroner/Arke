@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 # Builds Arke.app and a signed disk image for macOS into target/macos/:
-#   packaging/macos/build-dmg.sh
+#   packaging/macos/build-dmg.sh [--build-only | --package-only]
+# --build-only compiles the program; --package-only signs and packs what was compiled before.
+# CI runs the two apart, so the build never runs with the signing key at hand.
 # Universal (Apple silicon and Intel) when both Rust targets are installed, else this Mac's.
 # Signs with MACOS_SIGN_IDENTITY, or the keychain's Developer ID Application certificate.
-# With MACOS_NOTARY_PROFILE (xcrun notarytool store-credentials) Apple also notarises both.
+# With MACOS_NOTARY_PROFILE (xcrun notarytool store-credentials) Apple also notarises both;
+# MACOS_NOTARY_KEYCHAIN names the keychain that holds the profile, if not the default one.
 # MACOS_BUNDLE_ID sets the app's ID. A published build needs its own name, logo and ID
 # (TRADEMARK.md); the defaults here are for builds that stay with you.
 set -euo pipefail
+
+build=1 package=1
+case ${1:-} in
+  '') ;;
+  --build-only) package=0 ;;
+  --package-only) build=0 ;;
+  *) echo "unknown option: $1" >&2; exit 2 ;;
+esac
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 target=${CARGO_TARGET_DIR:-$PWD/target}
@@ -15,18 +26,24 @@ app=$out/Arke.app
 bundle_id=${MACOS_BUNDLE_ID:-local.arke.macos}
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
-identity=${MACOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
-  grep -m1 'Developer ID Application' | cut -d'"' -f2 || true)}
-[ -n "$identity" ] || { echo "no Developer ID Application certificate in the keychain" >&2; exit 1; }
-
 installed=$(rustup target list --installed)
 binaries=()
 for arch in aarch64-apple-darwin x86_64-apple-darwin; do
   grep -qx "$arch" <<<"$installed" || continue
-  ARKE_UNPORTED=1 cargo build --release --locked -p arke-app --bin arke --target "$arch"
+  if [ $build = 1 ]; then
+    ARKE_UNPORTED=1 cargo build --release --locked -p arke-app --bin arke --target "$arch"
+  fi
   binaries+=("$target/$arch/release/arke")
 done
 [ ${#binaries[@]} -gt 0 ] || { echo "no macOS Rust target installed" >&2; exit 1; }
+[ $package = 1 ] || exit 0
+for binary in "${binaries[@]}"; do
+  [ -x "$binary" ] || { echo "not built yet: $binary" >&2; exit 1; }
+done
+
+identity=${MACOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
+  grep -m1 'Developer ID Application' | cut -d'"' -f2 || true)}
+[ -n "$identity" ] || { echo "no Developer ID Application certificate in the keychain" >&2; exit 1; }
 
 rm -rf "$out"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/icon.iconset"
@@ -69,7 +86,8 @@ PLIST
 plutil -lint "$app/Contents/Info.plist"
 
 notarise() {
-  xcrun notarytool submit "$1" --keychain-profile "$MACOS_NOTARY_PROFILE" --wait | tee "$out/notary.log"
+  xcrun notarytool submit "$1" --keychain-profile "$MACOS_NOTARY_PROFILE" \
+    ${MACOS_NOTARY_KEYCHAIN:+--keychain "$MACOS_NOTARY_KEYCHAIN"} --wait | tee "$out/notary.log"
   grep -q 'status: Accepted' "$out/notary.log"
 }
 

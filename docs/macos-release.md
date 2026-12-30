@@ -1,7 +1,18 @@
 # Plan: signed macOS downloads built by CI
 
 Goal: a tag builds a universal `Arke.app` and a DMG, signed with a Developer ID, notarised by Apple
-and attached to a release of this fork. The CI part is not built yet.
+and attached to a release of this fork. The build workflow exists; releases are not made yet.
+
+## The build on GitHub
+
+`.github/workflows/release-macos.yml` runs on a push to `macos` (not for documentation alone), on a `mac-v*` tag and by hand (Actions ›
+release-macos). It builds for Apple silicon and Intel, signs, notarises and checks the app and the DMG. The signing
+key is added only after the build, in a keychain that is removed at the end.
+
+The files can be downloaded from the run only when the repository variable `MACOS_PUBLISH` is `true`. Leave it unset
+until the name is settled. Attaching them to a release is still to be written.
+
+The other workflows are the original project's (Windows and Linux); keep them disabled on the fork.
 
 ## Build a signed DMG on your own Mac
 
@@ -13,6 +24,15 @@ It builds `target/macos/Arke.app` and a DMG, signed with the keychain's Develope
 with a placeholder ID (`local.arke.macos`). Set `MACOS_NOTARY_PROFILE` to have Apple notarise both. It builds for
 Intel too when `x86_64-apple-darwin` is installed (`rustup target add x86_64-apple-darwin`). Keep such builds to
 yourself until the name is settled.
+
+## Clean up build output
+
+```bash
+packaging/macos/clean.sh --dry-run
+```
+
+Without `--dry-run` it removes the packaging's working files and cargo's incremental data; with `--all` also the
+compiled programs and the DMG. Sources, settings and logs stay.
 
 ## Decisions before anything is published
 
