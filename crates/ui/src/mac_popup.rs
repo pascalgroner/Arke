@@ -7,7 +7,7 @@
 //! primary screen: screens of different scales then share one plane.
 
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSScreen, NSView, NSWindow, NSWindowStyleMask};
+use objc2_app_kit::{NSApplication, NSPanel, NSScreen, NSView, NSWindow, NSWindowStyleMask};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use crate::popup::{InFront, Monitor, ScreenRect};
@@ -122,6 +122,12 @@ pub(crate) fn move_popup(view: isize, frame: ScreenRect) {
     if window.styleMask().contains(NSWindowStyleMask::Titled) {
         window.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
         window.setHasShadow(false);
+        // A press on a menu would make its window the key one, and the menu closes when the
+        // window it belongs to stops being key: on the press, before the release picks the row.
+        // GPUI's popup is a panel that may become key; only when a view asks for it, then.
+        if let Some(panel) = window.downcast_ref::<NSPanel>() {
+            panel.setBecomesKeyOnlyIfNeeded(true);
+        }
     }
     window.setFrame_display(to_cocoa(frame, primary), true);
     window.orderFront(None);
