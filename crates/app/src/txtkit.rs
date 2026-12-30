@@ -72,6 +72,11 @@ pub(crate) fn add(commands: &mut Vec<CustomCommand>, exe: &Path) {
     }
 }
 
+/// Turns the integration off: its two commands leave the menus. Others stay.
+pub(crate) fn remove(commands: &mut Vec<CustomCommand>) {
+    commands.retain(|c| c.id != EDIT && c.id != FOLLOW);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,6 +113,19 @@ mod tests {
             assert!(command.parsed().is_ok(), "{}", command.run);
             assert!(command.files && !command.folders);
         }
+    }
+
+    #[test]
+    fn turning_it_off_takes_edit_and_follow_log_away() {
+        let mut commands = vec![CustomCommand {
+            id: "mine".to_owned(),
+            ..CustomCommand::default()
+        }];
+        add(&mut commands, Path::new("/x/txtkit"));
+        remove(&mut commands);
+        assert!(!added(&commands));
+        assert_eq!(commands.len(), 1);
+        assert_eq!(commands[0].id, "mine");
     }
 
     #[test]

@@ -2283,6 +2283,24 @@ impl Shell for RemoteShell {
     fn shell_menu_prefetch(&self) -> bool {
         self.inner.shell_menu_prefetch()
     }
+    fn shell_menu_expands(&self) -> bool {
+        self.inner.shell_menu_expands()
+    }
+    fn system_preview(&self, path: &Path) -> bool {
+        !off_disk(path) && self.inner.system_preview(path)
+    }
+    fn close_system_preview(&self) {
+        self.inner.close_system_preview();
+    }
+    fn system_preview_open(&self) -> bool {
+        self.inner.system_preview_open()
+    }
+    fn has_system_search(&self) -> bool {
+        self.inner.has_system_search()
+    }
+    fn system_search(&self, text: &str, limit: usize) -> Vec<PathBuf> {
+        self.inner.system_search(text, limit)
+    }
     fn invoke_shell_menu(
         &self,
         session: u64,

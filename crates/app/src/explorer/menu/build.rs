@@ -434,7 +434,7 @@ impl Explorer {
         let expand = menu.shell_slot.is_some()
             && (menu.extended || {
                 let settings = &SettingsStore::global(cx).read(cx).settings;
-                settings.expand_more_options
+                settings.expand_more_options || self.services.shell.shell_menu_expands()
             });
         if expand {
             let settings = &SettingsStore::global(cx).read(cx).settings;

@@ -361,14 +361,22 @@ pub(super) fn external_preview_switch(p: &Page<'_>, cx: &mut Context<SettingsPan
 /// txtkit as the program to edit files and follow logs with: its commands, and how to get it.
 pub(super) fn txtkit_commands(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     let added = crate::txtkit::added(&p.s.commands);
+    // Edit and Follow log are in the menus only while the integration is on.
     let add = text_button(
         "txtkit-add",
         if added {
-            t!("settings.txtkit_added")
+            t!("settings.txtkit_remove")
         } else {
             t!("settings.txtkit_add")
         },
-        cx.listener(|_, _: &ClickEvent, _, cx| SettingsPanel::add_txtkit(cx)),
+        cx.listener(move |_, _: &ClickEvent, _, cx| {
+            if added {
+                set(cx, |s| crate::txtkit::remove(&mut s.commands));
+                cx.notify();
+            } else {
+                SettingsPanel::add_txtkit(cx);
+            }
+        }),
     );
     let help = text_button(
         "txtkit-help",

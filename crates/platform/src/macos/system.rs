@@ -173,6 +173,43 @@ pub fn mount_points() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Unmounts and ejects the disk or share mounted at `root`, as Finder's Eject does. Refused
+/// while a program holds it. Background thread.
+pub fn eject(root: &Path) -> io::Result<()> {
+    objc2::rc::autoreleasepool(|_| {
+        let url = objc2_foundation::NSURL::from_directory_path(root)
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        objc2_app_kit::NSWorkspace::sharedWorkspace()
+            .unmountAndEjectDeviceAtURL_error(&url)
+            .map_err(|error| io::Error::other(error.localizedDescription().to_string()))
+    })
+}
+
+/// Up to `limit` files and folders whose name holds `text`, from Spotlight's index. It leaves
+/// out what Spotlight does: system folders, hidden files and disks it was told not to index.
+/// Blocks: background thread.
+pub fn spotlight(text: &str, limit: usize) -> io::Result<Vec<PathBuf>> {
+    use std::io::BufRead as _;
+    let mut child = Command::new("/usr/bin/mdfind")
+        .args(["-0", "-name"])
+        .arg(text)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    let found = child.stdout.take().map(|out| {
+        io::BufReader::new(out)
+            .split(0)
+            .map_while(Result::ok)
+            .map(|path| PathBuf::from(OsString::from_vec(path)))
+            .take(limit)
+            .collect()
+    });
+    // Enough was read: it needn't go on.
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(found.unwrap_or_default())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

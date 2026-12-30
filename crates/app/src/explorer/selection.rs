@@ -594,7 +594,7 @@ impl Explorer {
         if self.video_leave_fullscreen(cx) {
             return;
         }
-        if self.quick_look.open {
+        if self.quick_look.open || self.services.shell.system_preview_open() {
             self.toggle_quick_look(cx);
             return;
         }

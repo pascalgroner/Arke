@@ -242,30 +242,58 @@ pub fn frecent_hits(
     covers: impl Fn(&Path) -> bool,
     stat: impl Fn(&Path) -> Option<Stat>,
 ) -> Vec<IndexHit> {
+    let paths = snapshot
+        .items()
+        .iter()
+        .map(|item| item.path.as_path())
+        .filter(|path| covers(path));
+    // A visited item is only listed for its name, never for filters alone.
+    matching(paths, query, true, show_hidden, max, stat)
+}
+
+/// Up to `max` of `paths` that match `query`, as hits, in the order given: for items found
+/// outside Arke's index, such as by the system's own. `stat` reads one item; `None` leaves it out.
+/// A query of filters and wildcards alone takes every item that passes them.
+pub fn hits_among<'a>(
+    paths: impl IntoIterator<Item = &'a Path>,
+    query: &Query,
+    show_hidden: bool,
+    max: usize,
+    stat: impl Fn(&Path) -> Option<Stat>,
+) -> Vec<IndexHit> {
+    matching(paths, query, false, show_hidden, max, stat)
+}
+
+fn matching<'a>(
+    paths: impl IntoIterator<Item = &'a Path>,
+    query: &Query,
+    needs_name: bool,
+    show_hidden: bool,
+    max: usize,
+    stat: impl Fn(&Path) -> Option<Stat>,
+) -> Vec<IndexHit> {
     let mut out = Vec::new();
-    let Some(mut matcher) = PathMatcher::new(query) else {
+    let mut matcher = PathMatcher::new(query);
+    if matcher.is_none() && (needs_name || !query.has_filters()) {
         return out;
-    };
-    for item in snapshot.items() {
+    }
+    for path in paths {
         if out.len() >= max {
             break;
         }
-        if !covers(&item.path) {
-            continue;
-        }
-        let Some((score, highlights)) = matcher.matches(&item.path) else {
+        let Some((score, highlights)) = matcher
+            .as_mut()
+            .map_or_else(|| Some((0, Vec::new())), |m| m.matches(path))
+        else {
             continue;
         };
-        let Some(st) = stat(&item.path) else {
+        let Some(st) = stat(path) else {
             continue;
         };
         if st.hidden && !show_hidden {
             continue;
         }
-        let name = item
-            .path
-            .file_name()
-            .map_or_default(|n| n.to_string_lossy());
+        let name = path.file_name().map_or_default(|n| n.to_string_lossy());
         let modified = st
             .modified
             .and_then(|m| m.duration_since(SystemTime::UNIX_EPOCH).ok())
@@ -274,7 +302,7 @@ pub fn frecent_hits(
             continue;
         }
         out.push(IndexHit::new(
-            item.path.clone(),
+            path.to_path_buf(),
             st.is_dir,
             st.size,
             st.modified,
@@ -297,12 +325,12 @@ mod tests {
         Query::parse(text, Clock::default())
     }
 
-    fn hit(path: &str, score: u32) -> IndexHit {
-        IndexHit::new(PathBuf::from(path), false, 1, None, Vec::new(), score)
+    fn paths_of(hits: &[IndexHit]) -> Vec<String> {
+        hits.iter().map(|h| h.path.display().to_string()).collect()
     }
 
-    fn paths(hits: &[IndexHit]) -> Vec<String> {
-        hits.iter().map(|h| h.path.display().to_string()).collect()
+    fn hit(path: &str, score: u32) -> IndexHit {
+        IndexHit::new(PathBuf::from(path), false, 1, None, Vec::new(), score)
     }
 
     fn signals(visits: &[(&str, u32)]) -> RankSignals {
@@ -401,7 +429,7 @@ mod tests {
         assert_eq!(hits[0].path, Path::new(r"C:\Users\me\code\arke\README.md"));
         // The rest: shorter paths first, otherwise as they were.
         assert_eq!(
-            paths(&hits[1..]),
+            paths_of(&hits[1..]),
             [r"C:\a\README.md", r"C:\b\README.md", r"C:\c\README.md"]
         );
     }
@@ -424,7 +452,7 @@ mod tests {
             ]),
         );
         assert_eq!(
-            paths(&hits),
+            paths_of(&hits),
             [
                 r"C:\x\report.docx",
                 r"C:\x\report-final.docx",
@@ -455,7 +483,7 @@ mod tests {
         ];
         rerank(&mut hits, &q("notes"), &signals(&[]));
         assert_eq!(
-            paths(&hits),
+            paths_of(&hits),
             [
                 r"C:\Users\me\Documents\notes.txt",
                 r"D:\notes.txt",
@@ -494,9 +522,34 @@ mod tests {
             2,
         );
         assert_eq!(
-            paths(&out),
+            paths_of(&out),
             [r"C:\Users\me\deep\README.md", r"C:\a\README.md"]
         );
+    }
+
+    #[test]
+    fn items_found_elsewhere_are_matched_and_filtered() {
+        let found = [
+            PathBuf::from("/x/Report.pdf"),
+            PathBuf::from("/x/report.txt"),
+            PathBuf::from("/x/other.pdf"),
+        ];
+        let stat = |_: &Path| {
+            Some(Stat {
+                is_dir: false,
+                size: 10,
+                modified: None,
+                hidden: false,
+            })
+        };
+        let among = |text: &str, max| {
+            let paths = found.iter().map(PathBuf::as_path);
+            paths_of(&hits_among(paths, &q(text), false, max, stat))
+        };
+        assert_eq!(among("report", 10), ["/x/Report.pdf", "/x/report.txt"]);
+        assert_eq!(among("report ext:pdf", 10), ["/x/Report.pdf"]);
+        assert_eq!(among("report", 1).len(), 1);
+        assert_eq!(among("*.pdf", 10), ["/x/Report.pdf", "/x/other.pdf"]);
     }
 
     #[test]
@@ -524,7 +577,7 @@ mod tests {
         };
         let covers = |p: &Path| p.starts_with(r"C:\");
         let found = frecent_hits(&snap, &q("readme"), false, 10, covers, stat);
-        assert_eq!(paths(&found), [r"C:\Users\me\README.md"]);
+        assert_eq!(paths_of(&found), [r"C:\Users\me\README.md"]);
         assert_eq!(found[0].highlights.len(), 1);
         assert_eq!(found[0].highlights[0], 0..6);
         let shown = frecent_hits(&snap, &q("readme"), true, 10, covers, stat);

@@ -565,6 +565,14 @@ impl Explorer {
         props.icon = self.preview_icon(cx);
         self.preview.update(cx, |p, cx| p.set_props(props, cx));
         self.follow_external_preview(cx);
+        // The system's preview follows the cursor, whatever it moved to.
+        if self.services.shell.system_preview_open()
+            && let Some((path, entry)) = self.item_target(true)
+            && !entry.is_dir_like()
+            && !arke_core::archive_path::in_archive(&path)
+        {
+            self.services.shell.system_preview(&path);
+        }
         if !(self.quick_look.open || self.preview_shown() || self.hosts_shared_preview()) {
             return;
         }
@@ -894,6 +902,13 @@ impl Explorer {
     /// Space: toggle Quick Look. Closing fades the card out; the item (and zoom) stay until the
     /// fade is over so the ghost doesn't change under it.
     pub(super) fn toggle_quick_look(&mut self, cx: &mut Context<Self>) {
+        if self.services.shell.system_preview_open() {
+            self.services.shell.close_system_preview();
+            return;
+        }
+        if !self.quick_look.open && self.show_in_system_preview() {
+            return;
+        }
         self.quick_look.open = !self.quick_look.open;
         if self.quick_look.open {
             self.quick_look.closing = None;
@@ -919,6 +934,19 @@ impl Explorer {
         cx.notify();
     }
 
+    /// Hands the item to the system's preview if Arke has none of its own for it (videos,
+    /// sound, office documents and the like). `false` where the system has none.
+    fn show_in_system_preview(&self) -> bool {
+        let Some((path, entry)) = self.item_target(true) else {
+            return false;
+        };
+        !entry.is_dir_like()
+            && !arke_core::archive_path::in_archive(&path)
+            && !entry.is_cloud_placeholder()
+            && system_previews(arke_core::filetype::known_kind(&path, &entry))
+            && self.services.shell.system_preview(&path)
+    }
+
     /// Quick Look is closed (and done fading): back to normal zoom, and drop the item unless the
     /// preview pane shows it.
     fn after_quick_look(&mut self, cx: &mut Context<Self>) {
@@ -928,6 +956,7 @@ impl Explorer {
 
     /// Closes Quick Look if it's open (navigation, window deactivation, nothing left to show).
     pub(super) fn close_quick_look(&mut self, cx: &mut Context<Self>) {
+        self.services.shell.close_system_preview();
         if self.quick_look.open {
             self.toggle_quick_look(cx);
         }
@@ -1372,4 +1401,21 @@ mod turn_tests {
         assert_eq!(turned(0, 1, PageTurn::Next), None);
         assert_eq!(turned(0, 0, PageTurn::Last), None);
     }
+}
+
+/// The kinds Arke shows no content of, or plays no video of, where the system has its own
+/// preview.
+const fn system_previews(kind: arke_core::filetype::FileKind) -> bool {
+    use arke_core::filetype::FileKind as K;
+    matches!(
+        kind,
+        K::Video
+            | K::Audio
+            | K::Pdf
+            | K::Document
+            | K::Spreadsheet
+            | K::Presentation
+            | K::DiskImage
+            | K::Other
+    )
 }

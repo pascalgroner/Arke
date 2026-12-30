@@ -3072,6 +3072,24 @@ dnd.keys:
   uk: Ctrl — копіювати · Shift — перемістити · Alt — вибрати
   sk: "Ctrl: kopírovať · Shift: presunúť · Alt: vybrať"
   cs: "Ctrl: kopírovat · Shift: přesunout · Alt: vybrat"
+dnd.keys_mac:
+  en: "⌥ copy · ⌘ move · ⌃ choose"
+  zh-TW: "⌥ 複製 · ⌘ 移動 · ⌃ 選擇"
+  zh-CN: "⌥ 复制 · ⌘ 移动 · ⌃ 选择"
+  de: ⌥ kopieren · ⌘ verschieben · ⌃ wählen
+  es: ⌥ copiar · ⌘ mover · ⌃ elegir
+  pt-BR: ⌥ copiar · ⌘ mover · ⌃ escolher
+  ja: ⌥ でコピー · ⌘ で移動 · ⌃ で選択
+  ru: "⌥ — копировать · ⌘ — переместить · ⌃ — выбрать"
+  fr: "⌥ copier · ⌘ déplacer · ⌃ choisir"
+  ko: "⌥: 복사 · ⌘: 이동 · ⌃: 선택"
+  th: "⌥ คัดลอก · ⌘ ย้าย · ⌃ เลือก"
+  vi: ⌥ sao chép · ⌘ di chuyển · ⌃ chọn
+  it: ⌥ copia · ⌘ sposta · ⌃ sceglie
+  pl: "⌥: kopiuj · ⌘: przenieś · ⌃: wybierz"
+  uk: ⌥ — копіювати · ⌘ — перемістити · ⌃ — вибрати
+  sk: "⌥: kopírovať · ⌘: presunúť · ⌃: vybrať"
+  cs: "⌥: kopírovat · ⌘: přesunout · ⌃: vybrat"
 dnd.keys_delete:
   en: "Shift delete permanently · Alt choose"
   zh-TW: "Shift 永久刪除 · Alt 選擇"
@@ -3090,6 +3108,24 @@ dnd.keys_delete:
   uk: Shift — видалити безповоротно · Alt — вибрати
   sk: "Shift: odstrániť natrvalo · Alt: vybrať"
   cs: "Shift: odstranit trvale · Alt: vybrat"
+dnd.keys_delete_mac:
+  en: "⌘ delete permanently · ⌃ choose"
+  zh-TW: "⌘ 永久刪除 · ⌃ 選擇"
+  zh-CN: "⌘ 永久删除 · ⌃ 选择"
+  de: ⌘ endgültig löschen · ⌃ wählen
+  es: ⌘ eliminar permanentemente · ⌃ elegir
+  pt-BR: ⌘ excluir permanentemente · ⌃ escolher
+  ja: ⌘ で完全に削除 · ⌃ で選択
+  ru: "⌘ — удалить окончательно · ⌃ — выбрать"
+  fr: "⌘ supprimer définitivement · ⌃ choisir"
+  ko: "⌘: 영구 삭제 · ⌃: 선택"
+  th: "⌘ ลบถาวร · ⌃ เลือก"
+  vi: ⌘ xóa vĩnh viễn · ⌃ chọn
+  it: ⌘ elimina permanentemente · ⌃ sceglie
+  pl: "⌘: usuń na stałe · ⌃: wybierz"
+  uk: ⌘ — видалити безповоротно · ⌃ — вибрати
+  sk: "⌘: odstrániť natrvalo · ⌃: vybrať"
+  cs: "⌘: odstranit trvale · ⌃: vybrat"
 dnd.will_ask:
   en: "Release to choose an action"
   zh-TW: "放開後選擇要做什麼"

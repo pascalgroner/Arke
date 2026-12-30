@@ -8,6 +8,8 @@
 pub mod apps;
 pub mod clipboard;
 pub mod icons;
+pub mod quick_look;
+pub mod services;
 pub use crate::unix::file_ops;
 pub mod system;
 pub mod trash;

@@ -56,6 +56,11 @@
 //! - Folders among files dragged in from another program are known only once a background check
 //!   answers; over 64 items it isn't run, and such a drag adds nothing to the favorites.
 //!
+//! # On a Mac
+//!
+//! The keys are the Finder's: Option copies, Command (or Shift) moves, Option+Command makes
+//! shortcuts and Control asks. They are turned into the ones above as they are read ([`Keys`]).
+//!
 //! # The drag default
 //!
 //! [`DragDefault`] is what a drag with no key does. [`DragDefault::Explorer`] (the default) follows
@@ -481,10 +486,30 @@ pub(crate) struct Keys {
 
 impl From<gpui::Modifiers> for Keys {
     fn from(modifiers: gpui::Modifiers) -> Self {
+        // Tests hold Windows' keys everywhere; the Mac's have a test of their own.
+        if cfg!(all(target_os = "macos", not(test))) {
+            return Self::mac(modifiers);
+        }
         Self {
             ctrl: modifiers.control,
             shift: modifiers.shift,
             alt: modifiers.alt,
+        }
+    }
+}
+
+impl Keys {
+    /// The Finder's keys, in the policy's terms: Option copies, Command (or Shift) moves, both
+    /// make a link, and Control asks.
+    #[cfg_attr(
+        not(any(target_os = "macos", test)),
+        expect(dead_code, reason = "the Mac's keys")
+    )]
+    const fn mac(modifiers: gpui::Modifiers) -> Self {
+        Self {
+            ctrl: modifiers.alt,
+            shift: modifiers.platform || modifiers.shift,
+            alt: modifiers.control,
         }
     }
 }
@@ -748,13 +773,20 @@ impl DropDecision {
         if !self.keys_matter {
             return None;
         }
+        let mac = cfg!(all(target_os = "macos", not(test)));
         Some(match self.op {
             Op::Recycle
             | Op::DeletePermanently
             | Op::Ask {
                 offers: Offers::Deletes,
                 ..
-            } => "dnd.keys_delete",
+            } => {
+                if mac {
+                    "dnd.keys_delete_mac"
+                } else {
+                    "dnd.keys_delete"
+                }
+            }
             Op::Nothing
             | Op::Transfer(_)
             | Op::Ask {
@@ -772,7 +804,13 @@ impl DropDecision {
             | Op::MoveFavorite
             | Op::KeepFavorite
             | Op::RemoveFavorite
-            | Op::HandOut { .. } => "dnd.keys",
+            | Op::HandOut { .. } => {
+                if mac {
+                    "dnd.keys_mac"
+                } else {
+                    "dnd.keys"
+                }
+            }
         })
     }
 }
@@ -2696,6 +2734,23 @@ mod tests {
                 }),
             ),
         ]
+    }
+
+    #[test]
+    fn the_macs_keys_are_the_finders() {
+        let held = |alt, platform, control| {
+            Keys::mac(gpui::Modifiers {
+                alt,
+                platform,
+                control,
+                ..Default::default()
+            })
+        };
+        let keys = |ctrl, shift, alt| Keys { ctrl, shift, alt };
+        assert_eq!(held(true, false, false), keys(true, false, false));
+        assert_eq!(held(false, true, false), keys(false, true, false));
+        assert_eq!(held(true, true, false), keys(true, true, false));
+        assert_eq!(held(false, false, true), keys(false, false, true));
     }
 
     #[test]

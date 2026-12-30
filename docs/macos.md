@@ -40,9 +40,34 @@ without naming a folder. From Finder or the Dock it opens where the settings say
 | Go to a folder | Cmd+Shift+G or Cmd+L, then type a path; `~` is your home folder |
 | Favorites | Right click a folder in the sidebar or the list to add it |
 | Drives | The startup disk and what is in `/Volumes`, with free space |
+| Quick Look | Space shows videos, sound, PDF and office documents in the Mac's own preview, see [below](#quick-look-and-videos) |
+| Drag keys | Finder's: Option copies, Cmd moves, Option+Cmd makes a link, Control asks |
+| Eject | Right click a disk or share in the sidebar |
+| Services and Quick Actions | In the right-click menu of files and folders, below a line |
+| Searching the computer | Spotlight, without an index of Arke's own |
 | Changes | Folders update as files change (FSEvents) |
 | Hidden files | Cmd+Shift+. as in Finder |
 | Clipboard | Files copied in Arke paste in Finder, and the other way round |
+
+## Quick Look and videos
+
+Arke previews pictures, text, code, archives and folders itself. For videos, sound, PDF, office documents, disk
+images and file types it doesn't know, Space opens the Mac's own Quick Look in a window over Arke. Videos and sound
+start playing there, with the player's controls. The file list keeps the keyboard: the arrow keys move on and the
+window follows, Space or Esc closes it. Files inside archives and on servers are not shown this way.
+
+## Services and Quick Actions
+
+The right-click menu of files and folders ends with what other programs offer for them: your Quick Actions (in
+`~/Library/Services`) and the services installed applications declare. Only the ones that take the selected kind of
+file are listed. The empty space of a folder has none. A program installed while Arke runs shows from the second
+menu on.
+
+## Searching the computer
+
+**This PC** in the search box asks Spotlight for names, then applies Arke's filters and ranking. It finds what
+Spotlight indexes, so no system folders and no hidden files. A search needs a part of a name or an `ext:` filter,
+and offers no similar names. Searching a folder and its subfolders is Arke's own search, as before.
 
 ## Edit files and follow logs with txtkit
 
@@ -63,20 +88,20 @@ SQL and log files. Arke can put it into the right-click menu.
 | Follow log with txtkit | `.log`, `.out`, `.err`, `.txt` | Opens them and shows new lines as they arrive, like `tail -f` |
 
 Following needs txtkit 0.9.154 or newer (the `--follow` option). The two commands are ordinary commands of your own:
-rename them, give them shortcuts or remove them in **Settings › Context menu**. If you move txtkit, press the button
-again (it reads **Added**).
+rename them or give them shortcuts in **Settings › Context menu**. Both are there only while the integration is on:
+**Remove from menu** at the same place takes them away. If you move txtkit, remove them and add them again.
 
 ## Different from the Windows version
 
 | Area | Windows | macOS |
 | --- | --- | --- |
-| Right-click menu | Includes the entries other programs add to File Explorer | Arke's own entries only; no Services or Quick Actions |
+| Right-click menu | Includes the entries other programs add to File Explorer | Services and Quick Actions, not Finder extensions such as cloud drives' menus |
 | Deleted files | Recycle Bin, shown inside Arke | Trash; open it in Finder |
-| Finding files | Name index over whole drives | No index; search works in folders |
+| Finding files | Arke's own name index over whole drives | Spotlight |
 | Replace the system's file manager | Win+E and folders can open in Arke | Not possible |
 | Tray icon and global shortcut | Yes | No |
 | Updates | Checked and installed by Arke | No update check; take a newer build |
-| Dragging with a modifier key | Ctrl copies, Shift moves | Still the Windows keys |
+| Dragging with a modifier key | Ctrl copies, Shift moves, Alt asks | Option copies, Cmd moves, Control asks |
 | Terminal | Windows Terminal | Terminal.app; add others as custom commands |
 | Settings and logs | `%APPDATA%\Arke`, `%LOCALAPPDATA%\Arke` | `~/.config/arke`, `~/.local/state/arke`, `~/.cache/arke` |
 
@@ -84,16 +109,13 @@ again (it reads **Added**).
 
 | Finder can | In Arke today |
 | --- | --- |
-| Quick Look (Space) for any file, with video and audio | Arke's own preview, which covers fewer types and plays no video |
 | Drag files out into other applications | Not possible; copy and paste instead |
 | Empty the Trash, Put Back | Only undo, right after deleting |
-| Eject a disk | Not in Arke |
 | Share and AirDrop | Missing |
 | Connect to a server (SMB, Cmd+K) | Missing; a share mounted in Finder shows as a drive |
 | Finder tags | Arke has tags of its own and shows none of Finder's |
 | Aliases | Not followed (symbolic links are) |
 | Show iCloud status, download or remove downloads | Missing |
 | Other packages, such as `.photoslibrary` or `.pages` folders | Open as ordinary folders |
-| Services and Quick Actions | Missing |
 
 Dragging files from Finder into Arke and the right-click menus have not been tried thoroughly yet.

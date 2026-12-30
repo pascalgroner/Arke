@@ -2,19 +2,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms under section 7 of the license: see NOTICE.
 
-//! [`Shell`] on macOS. System menus and the Trash's own view aren't ported:
+//! [`Shell`] on macOS. The Trash's own view isn't ported:
 //! what the trait answers by default (nothing found, or unsupported) stays.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
-use arke_platform::macos::{apps, clipboard, icons, system};
+use arke_platform::macos::{apps, clipboard, icons, quick_look, services, system};
 
 use crate::shell::{
     ClipboardFiles, FileOp, KnownFolder, OpOutcome, OpProgress, Place, PlaceKind, SettledOp, Shell,
-    ShellError, ShellMenu, SystemIcon, TypeApp, Undo, WindowRef,
+    ShellError, ShellMenu, ShellMenuEntry, SystemIcon, TypeApp, Undo, WindowRef,
 };
+
+/// The services last read, so a menu can tell at once whether any takes its items.
+static SERVICES: parking_lot::Mutex<Option<Vec<services::Service>>> = parking_lot::Mutex::new(None);
+/// The menus read and not yet run or released: their items and their services' titles.
+static MENUS: parking_lot::Mutex<BTreeMap<u64, (Vec<PathBuf>, Vec<String>)>> =
+    parking_lot::Mutex::new(BTreeMap::new());
+static NEXT_MENU: AtomicU64 = AtomicU64::new(1);
 
 /// macOS, as the file view asks of it.
 #[derive(Default)]
@@ -329,24 +338,110 @@ impl Shell for SystemShell {
 
     fn shell_menu(
         &self,
-        _paths: &[PathBuf],
-        _background: bool,
+        paths: &[PathBuf],
+        background: bool,
         _extended: bool,
     ) -> Result<ShellMenu, ShellError> {
-        Err(ShellError::Unsupported)
+        let all = services::list(&arke_platform::paths::home());
+        let items: Vec<(PathBuf, bool)> = paths.iter().map(|p| (p.clone(), p.is_dir())).collect();
+        let titles: Vec<String> = all
+            .iter()
+            .filter(|s| !background && services::suits(s, &items))
+            .map(|s| s.title.clone())
+            .collect();
+        *SERVICES.lock() = Some(all);
+        let entries = (0_u32..)
+            .zip(&titles)
+            .map(|(id, title)| ShellMenuEntry::Item {
+                id,
+                verb: None,
+                label: title.clone(),
+                access: None,
+                enabled: true,
+                checked: false,
+                default: false,
+                icon: None,
+            })
+            .collect();
+        let session = NEXT_MENU.fetch_add(1, Ordering::Relaxed);
+        MENUS.lock().insert(session, (paths.to_vec(), titles));
+        Ok(ShellMenu {
+            session,
+            entries,
+            partial: false,
+            filling: Vec::new(),
+        })
+    }
+
+    fn has_shell_menu(&self, items: &[(PathBuf, bool)], background: bool) -> bool {
+        // Before the first reading it isn't known: the menu asks and finds out.
+        !background
+            && SERVICES
+                .lock()
+                .as_ref()
+                .is_none_or(|all| all.iter().any(|s| services::suits(s, items)))
+    }
+
+    fn shell_menu_expands(&self) -> bool {
+        true
     }
 
     fn invoke_shell_menu(
         &self,
-        _session: u64,
-        _id: u32,
+        session: u64,
+        id: u32,
         _client_point: (i32, i32),
         _owner: Option<WindowRef>,
     ) -> Result<(), ShellError> {
-        Err(ShellError::Unsupported)
+        let (paths, titles) = MENUS
+            .lock()
+            .remove(&session)
+            .ok_or(ShellError::Unsupported)?;
+        let title = usize::try_from(id)
+            .ok()
+            .and_then(|ix| titles.get(ix))
+            .ok_or(ShellError::Unsupported)?;
+        if services::perform(title, &paths) {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!("\u{201c}{title}\u{201d} did not start")).into())
+        }
     }
 
-    fn release_shell_menu(&self, _session: u64) {}
+    fn release_shell_menu(&self, session: u64) {
+        MENUS.lock().remove(&session);
+    }
+
+    fn system_preview(&self, path: &Path) -> bool {
+        quick_look::show(path)
+    }
+
+    fn close_system_preview(&self) {
+        quick_look::close();
+    }
+
+    fn system_preview_open(&self) -> bool {
+        quick_look::is_shown()
+    }
+
+    fn has_system_search(&self) -> bool {
+        true
+    }
+
+    fn system_search(&self, text: &str, limit: usize) -> Vec<PathBuf> {
+        system::spotlight(text, limit).unwrap_or_else(|err| {
+            log::info!("Spotlight can't be asked: {err}");
+            Vec::new()
+        })
+    }
+
+    fn is_ejectable(&self, root: &Path) -> bool {
+        root.parent() == Some(Path::new("/Volumes"))
+    }
+
+    fn eject_drive(&self, root: &Path) -> Result<(), ShellError> {
+        system::eject(root).map_err(|err| crate::shell::EjectError::Shell(err.to_string()).into())
+    }
 
     /// No ANSI code page here: the bytes are read as UTF-8.
     fn decode_ansi(&self, bytes: &[u8]) -> String {

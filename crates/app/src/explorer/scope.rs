@@ -797,13 +797,30 @@ impl Explorer {
         // none did, they stay when a change brings one that does.
         let similar = self.similar_opened()
             || (ask == Ask::Changed && self.search.results.as_ref().is_some_and(|r| r.similar > 0));
-        let global = GlobalSearch::global(cx).filter(|_| !query.is_empty());
-        let on = global.as_ref().is_some_and(|g| g.read(cx).enabled());
+        let system = self.services.shell.has_system_search();
+        let global = GlobalSearch::global(cx).filter(|_| !query.is_empty() && !system);
+        let on = system || global.as_ref().is_some_and(|g| g.read(cx).enabled());
         let best = iq::BestBy::from(self.search.sort);
-        let search = global.filter(|_| on).and_then(|g| {
-            g.read(cx)
-                .search(query, MAX_COMPUTER_HITS, similar, best, cx)
-        });
+        let search = if system {
+            (!query.is_empty()).then(|| {
+                let shell = Arc::clone(&self.services.shell);
+                let history = crate::search_history::SearchHistory::snapshot_for_search(cx);
+                cx.background_executor().spawn(async move {
+                    crate::global_search::search_system(
+                        &*shell,
+                        &query,
+                        MAX_COMPUTER_HITS,
+                        best,
+                        history,
+                    )
+                })
+            })
+        } else {
+            global.filter(|_| on).and_then(|g| {
+                g.read(cx)
+                    .search(query, MAX_COMPUTER_HITS, similar, best, cx)
+            })
+        };
         let Some(search) = search else {
             // The index is being started again: what it found stays until it can be asked.
             if ask == Ask::Typed || !on {
@@ -1026,7 +1043,10 @@ impl Explorer {
     /// `None` once there are results.
     pub(super) fn computer_placeholder(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // What has a tag is known without the index.
-        if !Self::computer_enabled(cx) && !self.searches_tags() {
+        if !self.services.shell.has_system_search()
+            && !Self::computer_enabled(cx)
+            && !self.searches_tags()
+        {
             return Some(Self::computer_off_state(cx));
         }
         if iq::has_content_term(&self.query) {

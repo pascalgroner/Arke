@@ -1809,6 +1809,18 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "web/page.rs WORKER",
         "whether this thread may wait; never drawn",
     ),
+    (
+        "platform/macos/shell.rs MENUS",
+        "the services menus read and not yet run; never drawn",
+    ),
+    (
+        "platform/macos/shell.rs NEXT_MENU",
+        "numbers those menus; never drawn",
+    ),
+    (
+        "platform/macos/shell.rs SERVICES",
+        "the services last read, asked as a menu opens; a menu already open doesn't change",
+    ),
 ];
 
 /// Every static in the app's code outside tests that can change at run time (interior

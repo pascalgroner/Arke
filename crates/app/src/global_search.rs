@@ -921,6 +921,68 @@ fn query_indexes(
     Some(Found { exact, similar })
 }
 
+/// Most items asked of the system's index: they are each read to match and filter them.
+const SYSTEM_CANDIDATES: usize = 4000;
+
+/// What to ask the system's index for: the longest word of the name `query` asks for, else an
+/// extension it filters by. `None` when it has neither.
+fn system_term(query: &str) -> Option<String> {
+    let word = query
+        .split_whitespace()
+        // `ext:`, `size:` and the like are filters, not names.
+        .filter(|token| !token.contains(':'))
+        .flat_map(|token| token.split(['/', '\\', '*', '?', '"']))
+        .filter(|word| !word.is_empty())
+        .max_by_key(|word| word.chars().count())
+        .map(str::to_owned);
+    word.or_else(|| {
+        let parsed = iq::Query::parse(query, crate::platform::sys::clock());
+        parsed.ext.first().map(|ext| format!(".{ext}"))
+    })
+}
+
+/// A "this PC" query answered by the system's index (`Shell::system_search`), matched, filtered
+/// and ranked as Arke's own. No similar names. Blocks: background thread.
+pub(crate) fn search_system(
+    shell: &dyn Shell,
+    query: &str,
+    limit: usize,
+    best: BestBy,
+    history: Option<Arc<arke_core::frecency::FrecencySnapshot>>,
+) -> Found {
+    let Some(term) = system_term(query) else {
+        return Found::default();
+    };
+    let paths = shell.system_search(&term, SYSTEM_CANDIDATES);
+    let parsed = iq::Query {
+        best,
+        ..iq::Query::parse(query, crate::platform::sys::clock())
+    };
+    let stat = |path: &std::path::Path| {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        Some(arke_core::rank::Stat {
+            is_dir: meta.is_dir(),
+            size: if meta.is_dir() { 0 } else { meta.len() },
+            modified: meta.modified().ok(),
+            hidden: path
+                .file_name()
+                .is_some_and(|n| n.as_encoded_bytes().starts_with(b".")),
+        })
+    };
+    let hits = arke_core::rank::hits_among(
+        paths.iter().map(PathBuf::as_path),
+        &parsed,
+        false,
+        SYSTEM_CANDIDATES,
+        stat,
+    );
+    let signals = rank_signals(history);
+    Found {
+        exact: arke_core::rank::merge(hits, Vec::new(), &parsed, &signals, limit),
+        similar: None,
+    }
+}
+
 /// Why [`search_published`] has nothing to search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NotSearchable {
@@ -1593,5 +1655,19 @@ mod tests {
             matches!(DriveTarget::parse(&device), DriveTarget::Volume(v) if v.starts_with(r"\device\")),
             "{device}"
         );
+    }
+}
+
+#[cfg(test)]
+mod system_search_tests {
+    use super::system_term;
+
+    #[test]
+    fn the_longest_word_is_asked_for_and_filters_are_not() {
+        assert_eq!(system_term("tax report ext:pdf").as_deref(), Some("report"));
+        assert_eq!(system_term("my*invoices").as_deref(), Some("invoices"));
+        assert_eq!(system_term("*.pdf").as_deref(), Some(".pdf"));
+        assert_eq!(system_term("ext:pdf").as_deref(), Some(".pdf"));
+        assert_eq!(system_term("size:>1mb"), None);
     }
 }

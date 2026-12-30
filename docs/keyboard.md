@@ -32,6 +32,9 @@ The macOS port isn't finished (see the architecture guide). Where this guide say
 - In a text box, Option with the arrow keys or Backspace works by word, and Cmd with Left or Right
   goes to the start or end of the line.
 - Holding **Cmd** while clicking adds to the selection or opens a folder in a new tab.
+- While dragging, **Option** copies, **Cmd** moves, **Option+Cmd** makes a link and **Control** asks, as in
+  Finder.
+- **Space** shows videos, sound and office documents in the Mac's Quick Look; Space or Esc closes it.
 
 ## Screen readers
 

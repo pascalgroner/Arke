@@ -1817,6 +1817,34 @@ pub(crate) trait Shell: Send + Sync + 'static {
     fn shell_menu_prefetch(&self) -> bool {
         true
     }
+    /// Whether the other programs' items are part of the menu itself, below Arke's and a line,
+    /// whatever the setting says (macOS: services and Quick Actions, a short list).
+    fn shell_menu_expands(&self) -> bool {
+        false
+    }
+    /// Shows `path` in the system's own preview, or shows it there instead of what it showed
+    /// (macOS's Quick Look, which also plays videos). `false` where there is none. UI thread.
+    fn system_preview(&self, path: &Path) -> bool {
+        let _ = path;
+        false
+    }
+    /// Closes the system's preview. UI thread.
+    fn close_system_preview(&self) {}
+    /// Whether the system's preview is on screen. UI thread.
+    fn system_preview_open(&self) -> bool {
+        false
+    }
+    /// Whether "This PC" is searched with the system's own index (macOS's Spotlight), which
+    /// needs no index of Arke's.
+    fn has_system_search(&self) -> bool {
+        false
+    }
+    /// Up to `limit` items of the computer whose name holds `text`, from the system's index.
+    /// Background thread.
+    fn system_search(&self, text: &str, limit: usize) -> Vec<PathBuf> {
+        let _ = (text, limit);
+        Vec::new()
+    }
     /// Whether "More options" may hold anything for `items` (full path, whether it is a folder;
     /// with `background`, the one folder whose empty space it is), to leave it out when it can't.
     /// Answered from what is known already, without waiting: UI thread.
