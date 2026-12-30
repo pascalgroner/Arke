@@ -9,7 +9,7 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode};
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 use std::sync::Arc;
 #[cfg(not(target_os = "linux"))]
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -97,6 +97,7 @@ pub(crate) const fn ansi_encoding() -> Option<&'static arke_remote::Encoding> {
 }
 
 /// Where remembered passwords go: nowhere here, nothing is remembered.
+#[cfg(not(target_os = "macos"))]
 pub(crate) use arke_remote::creds::NoSecrets as SystemSecrets;
 
 /// Phones and other portable devices: none are found here.
@@ -602,6 +603,7 @@ pub(crate) fn file_in_use(_path: &Path) -> bool {
 
 /// The HTTP transport for WebDAV: none here, and the log says so.
 #[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
+#[cfg(not(target_os = "macos"))] // Ported: `macos/sys.rs`.
 pub(crate) fn webdav_transport() -> Option<Arc<dyn arke_remote::dav::Transport>> {
     log::info!("WebDAV: no HTTP transport on this system yet");
     None
@@ -704,6 +706,13 @@ pub(crate) fn attach_parent_console() -> bool {
     false
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// Ends a helper process with Arke: not arranged here.
 pub(crate) fn end_with_arke(_child: &Child) {}
 
@@ -795,6 +804,13 @@ pub(crate) fn without_any_console(command: &mut Command) -> &mut Command {
     command
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// `command` starts without a console window: none opens here, it is left as it is.
 pub(crate) fn without_console(command: &mut Command) -> &mut Command {
     command
@@ -803,6 +819,13 @@ pub(crate) fn without_console(command: &mut Command) -> &mut Command {
 // ─── Video in Quick Look: no player here. `Shell::open_video` finds none, and `arke
 // --video-host` plays nothing.
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// Closes a texture handle a video host gave: none are given here.
 #[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
 pub(crate) fn close_shared_handle(_handle: u64) {}
@@ -829,6 +852,7 @@ pub(crate) fn listen() -> Option<Listener> {
     None
 }
 
+#[cfg(not(target_os = "macos"))]
 /// The program the process `pid` runs: not read here.
 #[cfg(not(target_os = "linux"))] // Ported: `linux/sys.rs`.
 pub(crate) fn process_exe(_pid: u32) -> Option<PathBuf> {

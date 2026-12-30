@@ -234,14 +234,19 @@ impl SessionState {
         let Some(share) = arke_core::net::share_root(path) else {
             return false;
         };
-        if self.net_places.first() == Some(&share)
-            || removed.iter().any(|p| arke_core::path::same(p, &share))
-        {
+        if removed.iter().any(|p| arke_core::path::same(p, &share)) {
             return false;
         }
-        self.net_places
-            .retain(|p| !arke_core::path::same(p, &share));
-        self.net_places.insert(0, share);
+        self.keep_share(&share)
+    }
+
+    /// Puts `share` first in the network list. Returns whether that changed the list.
+    pub(crate) fn keep_share(&mut self, share: &Path) -> bool {
+        if self.net_places.first().is_some_and(|first| first == share) {
+            return false;
+        }
+        self.net_places.retain(|p| !arke_core::path::same(p, share));
+        self.net_places.insert(0, share.to_path_buf());
         self.net_places.truncate(NET_PLACES_MAX);
         true
     }
@@ -345,6 +350,13 @@ pub(crate) struct Loaded {
     pub(crate) moved_out_of_settings: bool,
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// Reads the state at startup, off the UI thread: `session.json` at `path`, with what the settings
 /// file's contents (`settings`, when it could be read) still hold of it in place of its own (see
 /// [`SessionState::take_from_old_settings`]). That is written to `session.json` at once, so the

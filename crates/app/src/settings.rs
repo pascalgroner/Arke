@@ -35,10 +35,10 @@ mod read;
 
 use export::EXPORT_MARK;
 pub(crate) use export::{BackupError, Programs, export_json, parse_export};
+#[cfg(any(test, not(target_os = "macos")))]
+pub(crate) use file::turn_off_takeover;
 use file::{LoadedFiles, Written, read_files_at_start, save_change};
-pub(crate) use file::{
-    default_path, home_opens_arke, load, redirection_guard_by_policy, turn_off_takeover,
-};
+pub(crate) use file::{default_path, home_opens_arke, load, redirection_guard_by_policy};
 pub(crate) use groups::FavoriteGroup;
 use migrate::{OLD_TAB_SWITCH, OLD_THIS_PC_COLLAPSED, SETTINGS_VERSION};
 
@@ -2020,6 +2020,24 @@ impl SettingsStore {
             .state
             .change_if(|st| st.remember_share(path, on, removed))
         {
+            cx.notify();
+        }
+    }
+
+    /// A share the user added by name (`\\server\share`): first in the Network list, also when it
+    /// was removed from it before.
+    pub(crate) fn keep_share(&mut self, share: &Path, cx: &mut Context<Self>) {
+        let was_removed = |p: &PathBuf| arke_core::path::same(p, share);
+        if self.settings.net_places_removed.iter().any(was_removed) {
+            self.update(
+                |st| {
+                    st.net_places_removed
+                        .retain(|p| !arke_core::path::same(p, share));
+                },
+                cx,
+            );
+        }
+        if self.state.change_if(|st| st.keep_share(share)) {
             cx.notify();
         }
     }

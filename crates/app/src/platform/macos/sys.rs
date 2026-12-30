@@ -7,6 +7,12 @@
 use std::path::{Path, PathBuf};
 
 pub(crate) use super::super::unported::sys::*;
+pub(crate) use arke_platform::macos::secrets::Keychain as SystemSecrets;
+
+/// WebDAV over the same HTTP stack as on Linux.
+pub(crate) fn webdav_transport() -> Option<std::sync::Arc<dyn arke_remote::dav::Transport>> {
+    arke_platform::macos::dav::webdav_transport()
+}
 
 /// Waits, at most `timeout`, until the process `pid` has ended: the new version started by an
 /// update waits for the old one.

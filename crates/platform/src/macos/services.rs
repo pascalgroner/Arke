@@ -161,10 +161,7 @@ fn perform_here(title: &str, paths: &[PathBuf]) -> bool {
         let Some(class) = AnyClass::get(c"NSPasteboard") else {
             return false;
         };
-        let urls: Vec<Retained<NSURL>> = paths
-            .iter()
-            .filter_map(|path| NSURL::from_file_path(path))
-            .collect();
+        let urls: Vec<Retained<NSURL>> = paths.iter().filter_map(NSURL::from_file_path).collect();
         let urls = objc2_foundation::NSArray::from_retained_slice(&urls);
         // SAFETY: a pasteboard of its own, cleared by the system; `writeObjects:` takes an
         // array of objects that can be written to it, which file URLs can.

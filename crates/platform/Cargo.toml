@@ -50,6 +50,10 @@ crc32fast.workspace = true
 # The C library (file operations, local time, disk space) and the system's frameworks: the
 # Trash and the clipboard (`macos/`)
 [target.'cfg(target_os = "macos")'.dependencies]
+# Passwords in the Keychain (`macos/secrets.rs`); already in the lock file
+security-framework = "3.7"
+# HTTP for update checks and WebDAV places (`unix/http.rs`, `unix/dav.rs`)
+ureq.workspace = true
 libc.workspace = true
 objc2 = "0.6"
 # The main queue, for what AppKit only takes there

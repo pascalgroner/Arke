@@ -88,6 +88,13 @@ pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::settings_file()
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// Turns "Open folders in Arke" off in the settings file (for `--restore-explorer`, which runs
 /// without the UI). A missing file counts as off; an unreadable one is left untouched.
 pub(crate) fn turn_off_takeover(path: &Path) -> bool {

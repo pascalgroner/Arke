@@ -460,6 +460,53 @@ fn a_typed_share_is_mounted_and_opened_in_its_folder(cx: &mut TestAppContext) {
     assert!(ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_none());
 }
 
+/// Where shares are folders the system mounts, "Add network location" mounts the share typed as
+/// `smb://server/share`, keeps it in the Network list and opens its folder. No drive letter.
+#[gpui::test]
+fn an_added_share_is_mounted_kept_and_opened(cx: &mut TestAppContext) {
+    let [start, mounts, shared] = if cfg!(windows) {
+        [r"C:\o", r"C:\mnt", r"C:\mnt\nas\media"]
+    } else {
+        ["/o", "/mnt", "/mnt/nas/media"]
+    };
+    let fs = FakeFs::new();
+    fs.insert_dir(start, vec![file("a.txt", 1)]);
+    fs.insert_dir(shared, vec![file("clip.mp4", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    *shell.smb_mounts.lock() = Some((PathBuf::from(mounts), Vec::new()));
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), start);
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(start));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    super::screen::connect(cx);
+
+    ws.update_in(cx, |ws, window, cx| {
+        ws.open_net_dialog(
+            crate::net_dialog::NetDialogKind::Map { letters: vec!['Z'] },
+            None,
+            window,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    cx.simulate_input("smb://nas/media");
+    cx.simulate_keystrokes("enter");
+    wait_until(cx, &view, "the share's folder", loaded(shared));
+    let asked = shell.net_connects.lock().clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].share, PathBuf::from(r"\\nas\media"));
+    assert_eq!(asked[0].drive, None);
+    let kept = cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .state
+            .get()
+            .net_places
+            .clone()
+    });
+    assert_eq!(kept, [PathBuf::from(r"\\nas\media")]);
+}
+
 /// Remote folders compare exactly (a server may tell `Docs` from `docs`), local ones ignoring
 /// case and a trailing separator, and a local path is never the same as a remote one.
 #[test]

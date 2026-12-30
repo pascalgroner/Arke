@@ -314,6 +314,17 @@ impl Workspace {
                     });
                 }
             }
+            NetDialogEvent::ShareAdded { share } => {
+                SettingsStore::global(cx).update(cx, |s, cx| s.keep_share(share, cx));
+                self.reload_all_places(cx);
+                let shell = &self.services.shell;
+                let folder = share.to_str().and_then(|address| shell.smb_folder(address));
+                if let Some(folder) = folder {
+                    self.active_view().clone().update(cx, |v, cx| {
+                        v.navigate(folder, arke_core::NavKind::New, cx);
+                    });
+                }
+            }
             NetDialogEvent::RemoteConnected { place, save } => {
                 let url = place.url.clone();
                 if *save {

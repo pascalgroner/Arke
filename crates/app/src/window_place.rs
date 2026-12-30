@@ -321,6 +321,13 @@ fn place_on_screens(
     }
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// Device pixels per logical pixel on a monitor `device_width` device pixels wide, which gpui gives
 /// as `logical_width` logical ones. `None` for an empty monitor.
 pub(crate) fn monitor_scale(device_width: i32, logical_width: f32) -> Option<f32> {
@@ -328,6 +335,13 @@ pub(crate) fn monitor_scale(device_width: i32, logical_width: f32) -> Option<f32
     (logical_width > 0. && device_width > 0.).then(|| device_width / logical_width)
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// The window rectangle (left, top, width, height in device pixels) that puts a window's content
 /// at `bounds`, logical pixels of a monitor with `scale`. `frame` is what the frame (the invisible
 /// resize borders) adds to the content's width and height at the DPI the window has when it is

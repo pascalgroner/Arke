@@ -4595,6 +4595,24 @@ settings.autostart_desc:
   uk: Очікує у фоновому режимі без вікна
   sk: Čaká na pozadí bez okna
   cs: Čeká na pozadí bez okna
+settings.autostart_mac_desc:
+  en: "Opens Arke when you log in"
+  zh-TW: "登入時開啟 Arke"
+  zh-CN: "登录时打开 Arke"
+  de: "Öffnet Arke beim Anmelden"
+  es: "Abre Arke al iniciar sesión"
+  pt-BR: "Abre o Arke quando você entra"
+  ja: "ログイン時に Arke を開きます"
+  ru: "Открывает Arke при входе в систему"
+  fr: "Ouvre Arke à l’ouverture de session"
+  ko: "로그인하면 Arke를 엽니다"
+  th: "เปิด Arke เมื่อคุณเข้าสู่ระบบ"
+  vi: "Mở Arke khi bạn đăng nhập"
+  it: "Apre Arke all’accesso"
+  pl: "Otwiera Arke po zalogowaniu"
+  uk: "Відкриває Arke під час входу"
+  sk: "Otvorí Arke po prihlásení"
+  cs: "Otevře Arke po přihlášení"
 settings.autostart_linux:
   en: "Start when I log in"
   zh-TW: "登入時啟動"

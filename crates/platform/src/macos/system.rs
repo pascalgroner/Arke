@@ -145,6 +145,47 @@ pub fn is_local(path: &Path) -> bool {
 /// Where file systems are mounted, from the mount table. Asks no disk or server, but reads it
 /// afresh each time: background thread.
 pub fn mount_points() -> Vec<PathBuf> {
+    mounts().into_iter().map(|mount| mount.on).collect()
+}
+
+/// One entry of the mount table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mount {
+    /// What was mounted: a device, or `//[user@]server/share`.
+    pub source: String,
+    /// Where it is.
+    pub on: PathBuf,
+    /// The file system's name, such as `apfs`, `smbfs` or `ntfs`.
+    pub kind: String,
+    /// Nothing can be written there.
+    pub read_only: bool,
+}
+
+impl Mount {
+    /// An NTFS disk that can only be read, which is how macOS mounts them itself.
+    pub fn is_read_only_ntfs(&self) -> bool {
+        self.read_only && self.kind.to_ascii_lowercase().contains("ntfs")
+    }
+
+    /// The server and share of a Windows or SMB share.
+    pub fn smb_share(&self) -> Option<(String, String)> {
+        (self.kind == "smbfs")
+            .then(|| super::smb::source_parts(&self.source))
+            .flatten()
+    }
+}
+
+/// The text of a NUL-terminated array of the mount table.
+fn mount_text(chars: &[libc::c_char]) -> Vec<u8> {
+    chars
+        .iter()
+        .take_while(|&&c| c != 0)
+        .map(|&c| c.cast_unsigned())
+        .collect()
+}
+
+/// The mount table. Asks no disk or server, but reads it afresh each time: background thread.
+pub fn mounts() -> Vec<Mount> {
     // SAFETY: with no buffer, it only says how many there are.
     let count = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
     let Ok(count) = usize::try_from(count) else {
@@ -165,10 +206,11 @@ pub fn mount_points() -> Vec<PathBuf> {
     unsafe { table.set_len(written.min(room)) };
     table
         .iter()
-        .map(|mount| {
-            // SAFETY: the name is NUL-terminated within its array.
-            let name = unsafe { std::ffi::CStr::from_ptr(mount.f_mntonname.as_ptr()) };
-            PathBuf::from(OsStr::from_bytes(name.to_bytes()))
+        .map(|mount| Mount {
+            source: String::from_utf8_lossy(&mount_text(&mount.f_mntfromname)).into_owned(),
+            on: PathBuf::from(OsString::from_vec(mount_text(&mount.f_mntonname))),
+            kind: String::from_utf8_lossy(&mount_text(&mount.f_fstypename)).into_owned(),
+            read_only: mount.f_flags & libc::MNT_RDONLY.cast_unsigned() != 0,
         })
         .collect()
 }
@@ -198,6 +240,31 @@ pub fn eject(root: &Path) -> io::Result<()> {
             .unmountAndEjectDeviceAtURL_error(&url)
             .map_err(|error| io::Error::other(error.localizedDescription().to_string()))
     })
+}
+
+/// What `mdfind -count` printed: whether there was anything.
+fn counted(said: &[u8]) -> Option<bool> {
+    let count: u64 = std::str::from_utf8(said).ok()?.trim().parse().ok()?;
+    Some(count > 0)
+}
+
+/// Whether Spotlight's index knows any file below `home`; `None` when it can't be asked. A home
+/// folder always holds files, so none found means it isn't indexed. Blocks: background thread.
+pub fn spotlight_indexes(home: &Path) -> Option<bool> {
+    let out = Command::new("/usr/bin/mdfind")
+        .arg("-onlyin")
+        .arg(home)
+        .args(["-count", "kMDItemFSName == \"*\""])
+        .output()
+        .ok()?;
+    out.status.success().then(|| counted(&out.stdout)).flatten()
+}
+
+/// Opens Spotlight's page of System Settings.
+pub fn open_spotlight_settings() -> io::Result<()> {
+    open_command(&[OsStr::new(
+        "x-apple.systempreferences:com.apple.Spotlight-Settings.extension",
+    )])
 }
 
 /// Up to `limit` files and folders whose name holds `text`, from Spotlight's index. It leaves
@@ -239,6 +306,32 @@ mod tests {
             open(Path::new("relative")).unwrap_err().kind(),
             io::ErrorKind::InvalidInput
         );
+    }
+
+    #[test]
+    fn a_mount_says_whether_it_is_a_share_or_a_read_only_ntfs_disk() {
+        let mount = |source: &str, kind: &str, read_only| Mount {
+            source: source.to_owned(),
+            on: PathBuf::from("/Volumes/x"),
+            kind: kind.to_owned(),
+            read_only,
+        };
+        assert_eq!(
+            mount("//me@nas/My%20Files", "smbfs", false).smb_share(),
+            Some(("nas".to_owned(), "My Files".to_owned()))
+        );
+        assert_eq!(mount("//me@nas/x", "afpfs", false).smb_share(), None);
+        assert!(mount("/dev/disk4s1", "ntfs", true).is_read_only_ntfs());
+        assert!(mount("/dev/disk4s1", "ufsd_NTFS", true).is_read_only_ntfs());
+        assert!(!mount("/dev/disk4s1", "ufsd_NTFS", false).is_read_only_ntfs());
+        assert!(!mount("/dev/disk4s1", "apfs", true).is_read_only_ntfs());
+    }
+
+    #[test]
+    fn an_index_that_knows_nothing_is_missing() {
+        assert_eq!(counted(b"0\n"), Some(false));
+        assert_eq!(counted(b"12\n"), Some(true));
+        assert_eq!(counted(b"mdfind: error"), None);
     }
 
     #[test]

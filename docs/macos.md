@@ -69,6 +69,34 @@ menu on.
 Spotlight indexes, so no system folders and no hidden files. A search needs a part of a name or an `ext:` filter,
 and offers no similar names. Searching a folder and its subfolders is Arke's own search, as before.
 
+## As in Finder
+
+| Function | How |
+| --- | --- |
+| Remembered server passwords | Tick **Remember**; they are kept in your login Keychain |
+| WebDAV servers | Add them as a network location. A proxy is taken from `HTTPS_PROXY` only, not from System Settings |
+| Windows and SMB shares | **+** next to **Network**, or type `smb://server/share`. The system mounts it under `/Volumes` and asks for your password. It stays listed under Network; a click connects it again. **Disconnect** ejects it |
+| NTFS disks | Listed with **(NTFS, read-only)**: macOS reads them but cannot write to them without a third-party driver |
+| Recent files | The Home page lists files opened in the last 30 days, as Spotlight knows them. They can't be removed from the list |
+| File details | Size on disk, last access; size, length and bit rate of videos and sounds |
+| Share and AirDrop | Right-click › **Share…** |
+| Thumbnails | Videos and PDFs show Quick Look's picture |
+| Aliases | Opening an alias of a folder goes into it; **Create shortcut** makes a Finder alias |
+| New file from templates | Files in `~/Templates` are offered under **New** |
+| Start at login | **Settings › General › Startup** |
+| Dock menu | Pinned and recent folders |
+| One Arke | Folders from Finder (**Open With**), the Dock or the `arke` command open in the running app |
+
+## When recent files or the search stay empty
+
+Both come from Spotlight. When it has not indexed your home folder, the Home page says so and has a button for
+Spotlight's settings:
+
+1. Open **Search Privacy** and remove your home folder or disk from the list.
+2. If neither is listed, add your home folder and remove it again. This rebuilds the index, which takes a while.
+
+`mdutil -s /` in Terminal shows whether indexing is on.
+
 ## Edit files and follow logs with txtkit
 
 [txtkit](https://github.com/pascalgroner/txtkit-rs) is a text editor with tools for Markdown, CSV, JSON, YAML, XML,
@@ -125,10 +153,7 @@ shortly after it starts and then about once an hour, downloads it in the backgro
 | --- | --- |
 | Drag files out into other applications | Not possible; copy and paste instead |
 | Empty the Trash, Put Back | Only undo, right after deleting |
-| Share and AirDrop | Missing |
-| Connect to a server (SMB, Cmd+K) | Missing; a share mounted in Finder shows as a drive |
 | Finder tags | Arke has tags of its own and shows none of Finder's |
-| Aliases | Not followed (symbolic links are) |
 | Show iCloud status, download or remove downloads | Missing |
 | Other packages, such as `.photoslibrary` or `.pages` folders | Open as ordinary folders |
 
@@ -140,24 +165,12 @@ Ordered from least to most work. Sizes are estimates.
 
 | # | Function | On the Mac today | What it takes | Size |
 | --- | --- | --- | --- | --- |
-| 1 | Remembered passwords for servers | Asked again each time | Keychain | small |
-| 2 | WebDAV places | No connection | An HTTPS transport with methods and sign-in, as Linux has | small to medium |
-| 3 | Recent files | Missing | Spotlight query | small to medium |
-| 4 | Properties: file and media details | Basic facts only | Spotlight metadata and a panel section | small to medium |
-| 5 | Share | Missing | The system's share menu (AirDrop, Mail) | small to medium |
-| 6 | PDF and video thumbnails | Icons | Quick Look thumbnails | medium |
-| 7 | Aliases and links | Aliases not followed, none created | Bookmark data | medium |
-| 8 | Start at login, Dock menu with pinned and recent folders | Missing | Login item and the app's Dock menu | medium |
-| 9 | New file from templates | Missing | A templates folder and the menu | medium |
-| 10 | One running Arke, opening folders in its window | Every start is its own program | A local socket and Apple events | medium |
-| 11 | Connect to an SMB server, disconnect | Only shares Finder mounted | NetFS with its sign-in dialog | medium |
-| 12 | Trash shown inside Arke, Put Back, empty | Open in Finder, undo only | Reading the Trash and where items came from (needs Full Disk Access) | medium to large |
-| 13 | Drag files out into other applications | Copy and paste | AppKit drag source behind GPUI | large |
-| 14 | Menu bar icon and global shortcut | Missing | Status item, hot key, a resident program (needs 10) | large |
-| 15 | iCloud status, download and remove download | Missing | File Provider states, badges and menu | large |
-| 16 | Video player inside Arke | System Quick Look panel | A video host drawing into GPUI | large |
-| 17 | Fast name index over whole drives | Spotlight | A service with FSEvents, like `arke-indexd` | very large |
+| 1 | Trash shown inside Arke, Put Back, empty | Open in Finder, undo only | Reading the Trash and where items came from (needs Full Disk Access) | medium to large |
+| 2 | Drag files out into other applications | Copy and paste | AppKit drag source behind GPUI | large |
+| 3 | Menu bar icon and global shortcut | Missing | Status item, hot key, staying in the background | large |
+| 4 | iCloud status, download and remove download | Missing | File Provider states, badges and menu | large |
+| 5 | Video player inside Arke | System Quick Look panel | A video host drawing into GPUI | large |
+| 6 | Fast name index over whole drives | Spotlight | A service with FSEvents, like `arke-indexd` | very large |
 
 Not planned: taking over the system's file manager (macOS does not allow it), Explorer's shell extensions and other
 Windows-only parts (drive letters, BitLocker, Scoop and winget).
-

@@ -11,7 +11,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
-use arke_platform::macos::{apps, clipboard, icons, quick_look, services, system};
+use arke_platform::macos::{
+    aliases, apps, clipboard, icons, login, metadata, quick_look, services, share, smb, system,
+    templates,
+};
 
 use crate::shell::{
     ClipboardFiles, FileOp, KnownFolder, OpOutcome, OpProgress, Place, PlaceKind, SettledOp, Shell,
@@ -24,6 +27,11 @@ static SERVICES: parking_lot::Mutex<Option<Vec<services::Service>>> = parking_lo
 static MENUS: parking_lot::Mutex<BTreeMap<u64, (Vec<PathBuf>, Vec<String>)>> =
     parking_lot::Mutex::new(BTreeMap::new());
 static NEXT_MENU: AtomicU64 = AtomicU64::new(1);
+
+/// The menu entry that opens the system's share menu.
+fn share_title() -> String {
+    t!("props.share").into_owned()
+}
 
 /// macOS, as the file view asks of it.
 #[derive(Default)]
@@ -74,6 +82,23 @@ fn known_path(home: &Path, known: KnownFolder) -> PathBuf {
     }
 }
 
+/// What the drive mounted as `name` is called: a share by its share and server, as the Network
+/// list names it, and an NTFS disk says that it can only be read.
+fn drive_label(name: String, mount: Option<&system::Mount>) -> String {
+    match mount {
+        Some(mount) if mount.is_read_only_ntfs() => {
+            t!("drive.ntfs_read_only", name = name).into_owned()
+        }
+        Some(mount) => match mount.smb_share() {
+            Some((server, share)) => {
+                t!("sidebar.share_label", share = share, server = server).into_owned()
+            }
+            None => name,
+        },
+        None => name,
+    }
+}
+
 /// The startup disk, then what is mounted in `/Volumes`, as drives.
 fn drive_places() -> Vec<Place> {
     let root = Place {
@@ -84,6 +109,7 @@ fn drive_places() -> Vec<Place> {
             space: system::space(Path::new("/")),
         },
     };
+    let mounts = system::mounts();
     let mut others: Vec<Place> = std::fs::read_dir("/Volumes")
         .into_iter()
         .flatten()
@@ -97,8 +123,10 @@ fn drive_places() -> Vec<Place> {
             let remote = !system::is_local(&path);
             // A share that doesn't answer would hold up the list.
             let space = (!remote).then(|| system::space(&path)).flatten();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let label = drive_label(name, mounts.iter().find(|mount| mount.on == path));
             Place {
-                label: entry.file_name().to_string_lossy().into_owned(),
+                label,
                 path,
                 kind: PlaceKind::Drive { remote, space },
             }
@@ -344,11 +372,14 @@ impl Shell for SystemShell {
     ) -> Result<ShellMenu, ShellError> {
         let all = services::list(&arke_platform::paths::home());
         let items: Vec<(PathBuf, bool)> = paths.iter().map(|p| (p.clone(), p.is_dir())).collect();
-        let titles: Vec<String> = all
+        let mut titles: Vec<String> = all
             .iter()
             .filter(|s| !background && services::suits(s, &items))
             .map(|s| s.title.clone())
             .collect();
+        if !background && !paths.is_empty() {
+            titles.insert(0, share_title());
+        }
         *SERVICES.lock() = Some(all);
         let entries = (0_u32..)
             .zip(&titles)
@@ -373,13 +404,9 @@ impl Shell for SystemShell {
         })
     }
 
-    fn has_shell_menu(&self, items: &[(PathBuf, bool)], background: bool) -> bool {
-        // Before the first reading it isn't known: the menu asks and finds out.
+    fn has_shell_menu(&self, _items: &[(PathBuf, bool)], background: bool) -> bool {
+        // Share takes any item.
         !background
-            && SERVICES
-                .lock()
-                .as_ref()
-                .is_none_or(|all| all.iter().any(|s| services::suits(s, items)))
     }
 
     fn shell_menu_expands(&self) -> bool {
@@ -401,7 +428,12 @@ impl Shell for SystemShell {
             .ok()
             .and_then(|ix| titles.get(ix))
             .ok_or(ShellError::Unsupported)?;
-        if services::perform(title, &paths) {
+        let done = if *title == share_title() {
+            share::show(&paths)
+        } else {
+            services::perform(title, &paths)
+        };
+        if done {
             Ok(())
         } else {
             Err(std::io::Error::other(format!("\u{201c}{title}\u{201d} did not start")).into())
@@ -410,6 +442,125 @@ impl Shell for SystemShell {
 
     fn release_shell_menu(&self, session: u64) {
         MENUS.lock().remove(&session);
+    }
+
+    fn file_details(&self, path: &Path) -> crate::shell::FileDetails {
+        use std::os::unix::fs::MetadataExt as _;
+        let Ok(meta) = std::fs::symlink_metadata(path) else {
+            return crate::shell::FileDetails::default();
+        };
+        crate::shell::FileDetails {
+            accessed: meta.accessed().ok(),
+            size_on_disk: Some(meta.blocks().saturating_mul(512)),
+        }
+    }
+
+    fn recent_files(&self, limit: usize) -> Vec<crate::home::RecentFile> {
+        metadata::recent_files(&arke_platform::paths::home(), limit)
+            .into_iter()
+            .map(|(path, used)| crate::home::RecentFile { path, used })
+            .collect()
+    }
+
+    fn media_details(
+        &self,
+        path: &Path,
+    ) -> Result<Option<arke_core::media_info::MediaDetails>, ShellError> {
+        Ok(metadata::media_details(path))
+    }
+
+    fn video_thumbnail(
+        &self,
+        path: &Path,
+        max_side: u32,
+    ) -> Result<Option<arke_core::thumbs::Thumbnail>, ShellError> {
+        Ok(metadata::thumbnail(path, max_side))
+    }
+
+    fn pdf_thumbnail(
+        &self,
+        path: &Path,
+        max_side: u32,
+    ) -> Result<Option<arke_core::thumbs::Thumbnail>, ShellError> {
+        Ok(metadata::thumbnail(path, max_side))
+    }
+
+    /// Finder aliases, which have no extension of their own.
+    fn shortcut_target(&self, path: &Path) -> Option<(PathBuf, bool)> {
+        aliases::target(path)
+    }
+
+    fn create_shortcuts(
+        &self,
+        sources: &[PathBuf],
+        dest: &Path,
+    ) -> Result<Vec<PathBuf>, ShellError> {
+        let mut made = Vec::with_capacity(sources.len());
+        for source in sources {
+            let name = source
+                .file_name()
+                .map_or_else(|| "disk".to_owned(), |n| n.to_string_lossy().into_owned());
+            // A `/` in a translation's text would make a folder of it.
+            let base = t!("dnd.link_name", name = name).replace('/', "-");
+            let mut path = dest.join(&base);
+            let mut n = 2;
+            while std::fs::symlink_metadata(&path).is_ok() {
+                path = dest.join(format!("{base} ({n})"));
+                n += 1;
+            }
+            aliases::create(source, &path)?;
+            made.push(path);
+        }
+        Ok(made)
+    }
+
+    fn new_file_types(&self) -> crate::shell::NewTypes {
+        let dir = arke_platform::paths::home().join("Templates");
+        templates::types(Some(&dir))
+    }
+
+    fn fill_new_file(&self, path: &Path, fill: &crate::shell::NewFill) -> Result<(), ShellError> {
+        Ok(templates::fill(path, fill)?)
+    }
+
+    fn set_autostart(&self, on: bool) -> Result<(), ShellError> {
+        let exe = std::env::current_exe()?;
+        Ok(login::set(&arke_platform::paths::home(), &exe, on)?)
+    }
+
+    fn connects_smb(&self) -> bool {
+        true
+    }
+
+    fn mounts_smb(&self) -> bool {
+        true
+    }
+
+    fn smb_folder(&self, address: &str) -> Option<PathBuf> {
+        let (server, share, below) = arke_core::net::smb_parts(address)?;
+        let mut folder = smb::folder_of(&server, &share)?;
+        folder.extend(below);
+        Some(folder)
+    }
+
+    fn net_connect(&self, request: &crate::shell::NetConnect) -> Result<Option<u32>, ShellError> {
+        let (server, share, _) = request
+            .share
+            .to_str()
+            .and_then(arke_core::net::smb_parts)
+            .ok_or(ShellError::Unsupported)?;
+        if smb::folder_of(&server, &share).is_none() {
+            let credentials = request
+                .credentials
+                .as_ref()
+                .map(|(user, password)| (user.as_str(), password.as_str()));
+            smb::mount(&server, &share, credentials)?;
+        }
+        Ok(None)
+    }
+
+    fn net_disconnect(&self, drive: &Path) -> Result<(), ShellError> {
+        Ok(system::eject(drive)?)
     }
 
     fn system_preview(&self, path: &Path) -> bool {
@@ -426,6 +577,14 @@ impl Shell for SystemShell {
 
     fn has_system_search(&self) -> bool {
         true
+    }
+
+    fn search_index_missing(&self) -> bool {
+        system::spotlight_indexes(&arke_platform::paths::home()) == Some(false)
+    }
+
+    fn open_search_settings(&self) -> Result<(), ShellError> {
+        Ok(system::open_spotlight_settings()?)
     }
 
     fn system_search(&self, text: &str, limit: usize) -> Vec<PathBuf> {

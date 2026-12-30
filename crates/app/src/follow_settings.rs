@@ -432,6 +432,8 @@ pub(crate) fn update_jump_list(cx: &mut App) {
         .collect();
     let recent: Vec<_> = store.state.get().recent.iter().take(12).cloned().collect();
     let lists = (pinned, recent);
+    #[cfg(target_os = "macos")]
+    crate::mac_open::set_dock_menu(&lists.0, &lists.1, cx);
     let jump = cx.global_mut::<JumpList>();
     if jump.applied.as_ref() == Some(&lists) {
         return;

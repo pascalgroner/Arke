@@ -39,7 +39,11 @@ pub(super) fn autostart(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElem
     unless_portable(card(
         Icon::Bolt,
         t!(AUTOSTART_TITLE),
-        Some(t!("settings.autostart_desc")),
+        Some(if cfg!(target_os = "macos") {
+            t!("settings.autostart_mac_desc")
+        } else {
+            t!("settings.autostart_desc")
+        }),
         switch("autostart", p.s.autostart, |st| {
             st.autostart = !st.autostart;
         }),

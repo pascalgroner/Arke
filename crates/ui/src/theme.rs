@@ -442,8 +442,8 @@ pub fn sidebar_full_width() -> Pixels {
 /// The column of icons of a collapsed sidebar. On macOS at least as wide as the window's buttons
 /// above it.
 pub fn rail_w() -> Pixels {
-    line_box!(column, 52.);
-    crate::chrome::lights_width().map_or_else(column, |lights| column().max(lights))
+    let column = height_for_text(52., 1., 14.);
+    crate::chrome::lights_width().map_or(column, |lights| column.max(lights))
 }
 
 /// Where (at 100%) a drag of the sidebar's edge collapses it to its column of icons, and a drag

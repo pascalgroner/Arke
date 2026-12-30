@@ -128,6 +128,8 @@ mod legacy_tools;
 mod localized;
 mod low_memory;
 mod mac_menu;
+#[cfg(target_os = "macos")]
+mod mac_open;
 mod media;
 mod media_budget;
 mod menu_entries;
@@ -620,6 +622,15 @@ fn app_main(mut args: Args) {
     let app = application()
         .with_assets(Assets)
         .with_quit_mode(QuitMode::Explicit);
+    // Asked for before the run starts, or what started Arke is missed.
+    #[cfg(target_os = "macos")]
+    let opened = {
+        let (tx, rx) = flume::unbounded();
+        app.on_open_urls(move |urls| {
+            let _ = tx.send(urls);
+        });
+        rx
+    };
     app.run(move |cx: &mut App| {
         #[cfg(target_family = "wasm")]
         web::load_fonts(cx);
@@ -699,6 +710,12 @@ fn app_main(mut args: Args) {
             shell: Arc::new(shell.with_archives(archives)),
             remotes,
         };
+        #[cfg(target_os = "macos")]
+        if bench.is_none() {
+            mac_open::follow(cx, &services, opened);
+            // No resident Arke here, so not inside the block below.
+            follow_autostart_setting(&store, &services, cx);
+        }
         // What is tagged, next to the settings file; benchmarks keep it in memory only
         if bench.is_some() {
             tags::TagStore::init(None, None, cx);

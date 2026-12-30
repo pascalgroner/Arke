@@ -45,6 +45,13 @@ pub(crate) use crate::platform::types::{
     TypeApp, Undo, VolumeInfo, WindowRef, tidy_separators,
 };
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// The system window GPUI draws `window` in, where the platform has one.
 /// A moment on the local wall clock, as each system's [`Shell::format_time_short`] reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +63,13 @@ pub(crate) struct WallClock {
     pub(crate) minute: u32,
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// The part of a moment [`short_time_text`] asks the system to spell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RegionalPart {
@@ -67,6 +81,13 @@ pub(crate) enum RegionalPart {
     MonthDay,
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// [`Shell::format_time_short`] for `then`, seen at `now`: the time only today and yesterday, the
 /// month and day this year, the full date before. `regional` gives the system's own spelling of
 /// a part of `then` where it has one (Windows' regional format, #467); without, 24-hour time and
@@ -229,6 +250,13 @@ pub(crate) fn window_ref(window: &gpui::Window) -> Option<WindowRef> {
     }
 }
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// `paths` split into the groups that are opened by one call (#747): files with the same `key`
 /// (what decides the program they open with: the file type's handler), wherever they are, as
 /// File Explorer hands search results from many folders to one program (#1979). A caller whose
@@ -1838,6 +1866,15 @@ pub(crate) trait Shell: Send + Sync + 'static {
     /// needs no index of Arke's.
     fn has_system_search(&self) -> bool {
         false
+    }
+    /// Whether the system's index doesn't know the user's files, so recent files and
+    /// [`Self::system_search`] find none of them. Background thread.
+    fn search_index_missing(&self) -> bool {
+        false
+    }
+    /// Opens the system's settings for that index. Background thread.
+    fn open_search_settings(&self) -> Result<(), ShellError> {
+        Err(ShellError::Unsupported)
     }
     /// Up to `limit` items of the computer whose name holds `text`, from the system's index.
     /// Background thread.

@@ -78,7 +78,8 @@ pub(super) fn is_shortcut_file(path: &Path) -> bool {
 /// The one place that tells, for a double click and for every "in a new tab"; reads the shortcut,
 /// so not for the UI thread.
 pub(super) fn folder_shortcut_target(shell: &dyn Shell, path: &Path) -> Option<PathBuf> {
-    if !is_shortcut_file(path) {
+    // A Finder alias has no extension of its own: there every file is asked.
+    if !is_shortcut_file(path) && !cfg!(all(target_os = "macos", not(test))) {
         return None;
     }
     shell

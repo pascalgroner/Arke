@@ -2298,6 +2298,12 @@ impl Shell for RemoteShell {
     fn has_system_search(&self) -> bool {
         self.inner.has_system_search()
     }
+    fn search_index_missing(&self) -> bool {
+        self.inner.search_index_missing()
+    }
+    fn open_search_settings(&self) -> Result<(), ShellError> {
+        self.inner.open_search_settings()
+    }
     fn system_search(&self, text: &str, limit: usize) -> Vec<PathBuf> {
         self.inner.system_search(text, limit)
     }

@@ -37,6 +37,14 @@
 //! The handles in `opened` and `resized` are Arke's to close ([`VideoSession`] does it once the
 //! video, or that ring, is done with), also for one that arrives after Arke moved on.
 
+#![cfg_attr(
+    target_os = "macos",
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
+
 use std::io::Write;
 #[cfg(not(target_os = "linux"))]
 use std::io::{BufRead, BufReader};

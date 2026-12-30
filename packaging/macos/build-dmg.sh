@@ -83,6 +83,13 @@ cat >"$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleDocumentTypes</key>
+  <array><dict>
+    <key>CFBundleTypeName</key><string>Folder</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array>
+  </dict></array>
   <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Koimsurai. AGPL-3.0. Modified version.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Arke shows and manages the files in this folder.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Arke shows and manages the files in this folder.</string>

@@ -695,6 +695,10 @@ struct FakeShell {
     /// Shares are folders the system mounts, as on Linux (`mounts_smb`): `Some` holds the folder
     /// each mounted `\\server\share` is shown in; `net_connect` mounts one in `<root>\server\share`.
     pub(crate) smb_mounts: Mutex<Option<SmbMounts>>,
+    /// The system's search index is missing (`search_index_missing`).
+    pub(crate) index_missing: std::sync::atomic::AtomicBool,
+    /// Times the search settings were opened.
+    pub(crate) search_settings_opened: std::sync::atomic::AtomicUsize,
     /// Drives handed to File Explorer (`hand_drive_to_explorer`).
     pub(crate) handed_drives: Mutex<Vec<PathBuf>>,
     /// Texts the fake shell knows as places that aren't file-system folders (`is_namespace_path`).
@@ -1239,6 +1243,16 @@ impl Shell for FakeShell {
             mounted.push((unc, root.join(server).join(share)));
         }
         result
+    }
+
+    fn search_index_missing(&self) -> bool {
+        self.index_missing.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn open_search_settings(&self) -> Result<(), crate::shell::ShellError> {
+        self.search_settings_opened
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
     }
 
     fn mounts_smb(&self) -> bool {

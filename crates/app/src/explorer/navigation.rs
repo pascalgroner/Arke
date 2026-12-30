@@ -177,6 +177,23 @@ impl Explorer {
         // Remote URLs and places in archives in one spelling (`Path::join` adds backslashes), so
         // history and the sidebar compare them right.
         let path = arke_core::site::canonical(path);
+        // A share kept in the Network list, where shares are mounted as folders: it opens in its
+        // folder, or asks to sign in, which mounts it.
+        let shell = &self.services.shell;
+        let unc = path.to_str().filter(|p| p.starts_with(r"\\"));
+        let path = match unc.filter(|_| shell.mounts_smb()) {
+            Some(address) => {
+                if let Some(folder) = shell.smb_folder(address) {
+                    folder
+                } else {
+                    if let Some(share) = arke_core::net::smb_unc(address) {
+                        cx.emit(super::ExplorerEvent::NetLogin(PathBuf::from(share)));
+                    }
+                    return;
+                }
+            }
+            None => path,
+        };
         // A saved search (`*.search-ms`) has no folder to list: the shell runs it, whatever opened
         // it (a row, the path bar, a favorite).
         if kind != NavKind::Refresh && arke_core::path::is_saved_search(&path) {

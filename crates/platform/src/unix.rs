@@ -4,4 +4,7 @@
 
 //! The code Linux and macOS share.
 
+pub mod dav;
 pub mod file_ops;
+pub mod http;
+pub mod templates;

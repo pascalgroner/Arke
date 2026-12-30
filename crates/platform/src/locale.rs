@@ -5,6 +5,13 @@
 //! Which of Arke's languages a system locale stands for: the same rules on every system, fed the
 //! locale names each system reports. Which names stand for which language is in `arke_lang`.
 
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS doesn't use it: it belongs to the Windows and Linux ports"
+    )
+)]
 /// The locale of Arke's for a system locale name (`zh-HK`, `de-AT`, `pt_PT`), or `None` for a
 /// language Arke has no texts in. The rules (Traditional Chinese for TW, HK, MO and Hant,
 /// Simplified for the other Chinese ones, Portugal's Portuguese as Brazilian) are the entries of

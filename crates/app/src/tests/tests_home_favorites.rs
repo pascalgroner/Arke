@@ -777,3 +777,27 @@ fn a_drive_in_use_offers_only_retry_without_a_system_eject(cx: &mut TestAppConte
     });
     assert_eq!(labels, [t!("toast.retry").into_owned()]);
 }
+
+/// Where the system's search index is missing, Home says so instead of "no recent files", with a
+/// button that opens the settings for it.
+#[gpui::test]
+fn a_missing_search_index_is_said_on_home(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\w", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    shell
+        .index_missing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\w");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\w"));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    open_home(cx, false);
+    cx.run_until_parked();
+    click_drawn(cx, "home-search-settings");
+    cx.run_until_parked();
+    let opened = shell
+        .search_settings_opened
+        .load(std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(opened, 1);
+}

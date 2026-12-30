@@ -73,6 +73,9 @@ pub(crate) enum NetDialogEvent {
     /// Connected. `not_remembered`: "Remember my credentials" was ticked and Windows refused to
     /// save them (its error code).
     Connected { not_remembered: Option<u32> },
+    /// A share was added where the system mounts shares as folders (macOS, Linux): it is kept
+    /// in the Network list and opened.
+    ShareAdded { share: PathBuf },
     /// Connected to an SFTP, WebDAV or FTP server; `save` adds it to the sidebar.
     RemoteConnected { place: RemotePlace, save: bool },
     /// Canceled or closed
@@ -198,7 +201,15 @@ impl NetDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let folder = cx.new(|cx| TextInput::new(r"\\server\share", cx).key_stop());
+        // Where shares are mounted as folders, addresses are written as URLs, and there are no
+        // drive letters.
+        let mounts = shell.mounts_smb();
+        let share_hint = if mounts {
+            "smb://server/share"
+        } else {
+            r"\\server\share"
+        };
+        let folder = cx.new(|cx| TextInput::new(share_hint, cx).key_stop());
         let host = cx.new(|cx| TextInput::new(t!("net.host_hint").to_string(), cx).key_stop());
         let port = cx.new(|cx| TextInput::new("22", cx).key_stop());
         let path = cx.new(|cx| TextInput::new("/", cx).key_stop());
@@ -215,7 +226,7 @@ impl NetDialog {
             .collect();
         let letter = match &kind {
             // Pick from the end (Z, Y, ...) like Windows does.
-            NetDialogKind::Map { letters } => letters.last().copied(),
+            NetDialogKind::Map { letters } if !mounts => letters.last().copied(),
             _ => None,
         };
         // The first kind of location that can be added here: a shared folder only where the shell
@@ -385,6 +396,10 @@ impl NetDialog {
             NetDialogKind::Login { share } => Some(share.clone()),
             NetDialogKind::Map { .. } | NetDialogKind::RemoteLogin { .. } => {
                 let text = self.folder.read(cx).committed_text();
+                if self.shell.mounts_smb() {
+                    // `smb://server/share` or `\\server\share`, either way round.
+                    return arke_core::net::smb_unc(&text).map(PathBuf::from);
+                }
                 let text = text.trim().trim_matches('"').trim().replace('/', "\\");
                 // Needs both a host and a share name.
                 let mut parts = text
@@ -491,7 +506,13 @@ impl NetDialog {
         cx.notify();
         // No letter: the share is kept as a network location, which Windows lists under
         // Network by its name, and signs in to with the credentials it keeps (#1291).
-        let locate = matches!(self.kind, NetDialogKind::Map { .. }) && self.letter.is_none();
+        // Where shares are mounted as folders there is no network location to create: the dialog
+        // says which share was added instead.
+        let added = (self.shell.mounts_smb() && matches!(self.kind, NetDialogKind::Map { .. }))
+            .then(|| request.share.clone());
+        let locate = added.is_none()
+            && matches!(self.kind, NetDialogKind::Map { .. })
+            && self.letter.is_none();
         let shell = Arc::clone(&self.shell);
         let connected = crate::ask::on_thread("net-connect", move || {
             shell.net_connect(&request).and_then(|remembered| {
@@ -515,7 +536,10 @@ impl NetDialog {
                 match result {
                     // Connected either way; when Windows wouldn't keep the credentials the window
                     // that receives this says so after it has closed the dialog.
-                    Ok(not_remembered) => cx.emit(NetDialogEvent::Connected { not_remembered }),
+                    Ok(not_remembered) => cx.emit(match added {
+                        Some(share) => NetDialogEvent::ShareAdded { share },
+                        None => NetDialogEvent::Connected { not_remembered },
+                    }),
                     Err(why) => {
                         this.error = Some(
                             if why.is_empty() {
@@ -879,7 +903,11 @@ impl NetDialog {
             ),
             NetDialogKind::Map { .. } => (
                 t!("net.add_title").into_owned(),
-                t!("net.map_intro").into_owned(),
+                if self.shell.mounts_smb() {
+                    t!("net.share_intro").into_owned()
+                } else {
+                    t!("net.map_intro").into_owned()
+                },
                 t!("net.map_ok").into_owned(),
             ),
         }
@@ -1170,7 +1198,9 @@ impl NetDialog {
             .when(is_map, |d| {
                 d.child(label(t!("net.folder").into_owned()))
                     .child(field(&self.folder, window, cx))
-                    .child(label(t!("net.letter").into_owned()))
+            })
+            .when(is_map && !self.shell.mounts_smb(), |d| {
+                d.child(label(t!("net.letter").into_owned()))
                     .child(self.render_letters(cx))
             })
             .child(label(if is_map {

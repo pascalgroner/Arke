@@ -26,9 +26,13 @@ const NAME_MAX: usize = 64;
 /// A mapped drive letter is a different place from its `\server\share` and does not count.
 pub(crate) fn listed_among(places: &[Place], share: &Path) -> bool {
     let key = arke_core::path::key(share);
+    // Where shares are mounted as folders (macOS), the drive has another path but the share's
+    // name as its label.
+    let label = share_label(share).to_lowercase();
     places.iter().any(|p| {
         matches!(p.kind, PlaceKind::Drive { remote: true, .. })
-            && arke_core::path::key(&p.path) == key
+            && (arke_core::path::key(&p.path) == key
+                || (p.path.starts_with("/Volumes") && p.label.to_lowercase() == label))
     })
 }
 

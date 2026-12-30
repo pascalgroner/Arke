@@ -526,6 +526,8 @@ pub(crate) struct HomePage {
     recent_seen: Option<u64>,
     /// File Explorer's "Show recently used files" is on; off hides the recent section.
     show_recent: bool,
+    /// The system's index doesn't know the user's files (`Shell::search_index_missing`).
+    index_missing: bool,
     /// The sidebar's places, shared with the pane they come from (see `Explorer::places`).
     places: Arc<[Place]>,
     /// The sidebar's favorites, in its order with its names (edited there, not here).
@@ -713,6 +715,7 @@ impl HomePage {
             recent: None,
             recent_seen: None,
             show_recent: true,
+            index_missing: false,
             places,
             favorites,
             favorite_images: HashMap::new(),
@@ -821,13 +824,16 @@ impl HomePage {
             } else {
                 Vec::new()
             };
-            (enabled, files)
+            // Only an empty list makes one wonder.
+            let missing = enabled && files.is_empty() && shell.search_index_missing();
+            (enabled, files, missing)
         });
         cx.spawn(async move |this, cx| {
-            if let Some((enabled, mut recent)) = listed.await {
+            if let Some((enabled, mut recent, missing)) = listed.await {
                 recent.truncate(RECENT_MAX);
                 let _ = this.update(cx, |this, cx| {
                     this.show_recent = enabled;
+                    this.index_missing = missing;
                     this.recent = Some(recent);
                     cx.notify();
                 });
@@ -1128,6 +1134,43 @@ impl HomePage {
     }
 
     /// Recent files: icon, name over a short folder, how long ago, and a reveal button on hover.
+    /// Why there are no recent files where the system's index is missing, what to set there, and
+    /// the way to its settings.
+    fn render_no_index(&self, cx: &mut Context<Self>) -> AnyElement {
+        let shell = Arc::clone(&self.shell);
+        let open = crate::components::Button::new(
+            "home-search-settings",
+            t!("home.open_search_settings").into_owned(),
+        )
+        .key_stop()
+        .into_div()
+        .debug_selector(|| "home-search-settings".to_owned())
+        .a11y_lazy(gpui::Role::Button, || {
+            t!("home.open_search_settings").into_owned()
+        })
+        .on_click(cx.listener(move |_, _: &ClickEvent, _, _| {
+            let shell = Arc::clone(&shell);
+            let opened = crate::ask::on_thread("search-settings", move || {
+                if let Err(err) = shell.open_search_settings() {
+                    log::info!("cannot open the search settings: {err}");
+                }
+            });
+            drop(opened);
+        }));
+        div()
+            .px(theme::s_4())
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(theme::s_8())
+            .text_size(theme::fs_12())
+            .text_color(theme::text_subtle())
+            .child(t!("home.no_index").into_owned())
+            .child(t!("home.no_index_fix").into_owned())
+            .child(open)
+            .into_any_element()
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "Row layout kept together for easy comparison"
@@ -1145,6 +1188,9 @@ impl HomePage {
             return note(t!("home.loading").into_owned());
         };
         if recent.is_empty() {
+            if self.index_missing {
+                return self.render_no_index(cx);
+            }
             return note(t!("home.no_recent").into_owned());
         }
         let show_ext = SettingsStore::global(cx).read(cx).settings.show_extensions;

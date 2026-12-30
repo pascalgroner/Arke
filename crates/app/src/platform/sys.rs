@@ -484,9 +484,11 @@ pub(crate) use arke_platform::windows::video::{
 };
 
 // Arke's own pipe: the resident process listens on it, later launches send it what to open
+#[cfg(not(any(windows, target_os = "macos")))]
+pub(crate) use super::port::sys::process_exe;
 #[cfg(not(windows))]
 pub(crate) use super::port::sys::{
-    Listener, ask, listen, process_exe, quit_resident_of, resident_exists, send, serve,
+    Listener, ask, listen, quit_resident_of, resident_exists, send, serve,
 };
 #[cfg(windows)]
 pub(crate) use super::windows::pipe::{

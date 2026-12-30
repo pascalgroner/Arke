@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 #[cfg(not(target_os = "linux"))]
 use std::sync::Arc;
 #[cfg(not(target_os = "linux"))]
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::AtomicUsize;
+#[cfg(all(test, not(target_os = "linux")))]
+use std::sync::atomic::Ordering;
 
 use crate::platform::error::PlatformError;
 use crate::platform::types::OpProgress;

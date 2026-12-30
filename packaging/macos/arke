@@ -27,6 +27,15 @@ if [ -z "$bin" ]; then
   exit 1
 fi
 
-# In the background, so the terminal is free again.
 [ $# -gt 0 ] || set -- "$PWD"
+# Folders go to the app, when the program is inside one: macOS starts it once only, and a running
+# Arke opens them itself.
+case $bin in
+  *.app/Contents/MacOS/arke)
+    folders=1
+    for arg in "$@"; do [ -d "$arg" ] || folders=0; done
+    [ $folders = 0 ] || exec open -a "${bin%/Contents/MacOS/arke}" "$@"
+    ;;
+esac
+# In the background, so the terminal is free again.
 nohup "$bin" "$@" >/dev/null 2>&1 &
