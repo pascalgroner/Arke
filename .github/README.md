@@ -8,7 +8,7 @@ A file explorer for macOS, written in Rust. Talaria is **based on [Arke](https:/
 a modified version (Copyright © 2026 Koimsurai, AGPL-3.0, changed from 2026-12-29 on by P. Groner). It is not
 official and not supported by Koimsurai. Questions about Talaria go to info@pv-groner.ch.
 
-## What's new in 0.15.2.2988
+## What's new in 0.15.2.2990
 
 The first public release for macOS: Finder functions (Quick Look, Services, Spotlight, aliases), sharing and AirDrop,
 SMB and WebDAV shares, thumbnails for videos and PDFs, and its own updates. All in the
