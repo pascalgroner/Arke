@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   dmg:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -52,6 +52,9 @@ jobs:
           brew install librsvg
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # A later step can fail for reasons outside the code (Apple's login): keep what was built.
+          cache-on-failure: true
       # Built before the signing key is on the machine.
       - name: build
         run: packaging/macos/build-dmg.sh --build-only

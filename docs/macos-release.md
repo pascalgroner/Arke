@@ -87,6 +87,13 @@ Never put any of them into the repository.
 When storing the `.p12`, check first that the file exists (`test -s file && base64 -i file | gh secret set …`):
 a missing file would otherwise be stored as an empty secret without an error.
 
+## When a run fails
+
+| Message | Cause and fix |
+| --- | --- |
+| `HTTP status code: 401. Invalid credentials` in **signing keychain** | Apple no longer accepts the app-specific password, for example after an Apple Account password change. Create a new one at [account.apple.com](https://account.apple.com) (Sign-In and Security › App-Specific Passwords), run `gh secret set APPLE_APP_PASSWORD`, then **Re-run failed jobs** |
+| `The job was not acquired by Runner of type hosted` | GitHub had no macOS machine free; nothing was built or tested. **Re-run failed jobs** |
+
 ## Still open before the first release
 
 | Step | Size |
