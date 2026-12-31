@@ -10,7 +10,7 @@ official and not supported by Koimsurai. Questions about Talaria go to info@pv-g
 
 ## Download
 
-**macOS:** [**Latest release**](https://github.com/pascalgroner/Arke/releases/latest): open the DMG and drag
+**macOS:** [**Latest release**](https://github.com/pascalgroner/Talaria/releases/latest): open the DMG and drag
 Talaria into Applications. The app is signed and notarised, universal (Apple silicon and Intel), macOS 13 or newer. An
 installed copy [updates itself](../docs/macos.md#updates). If the release page is empty, nothing is published yet:
 build from source as below.

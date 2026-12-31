@@ -13,7 +13,7 @@ pub(crate) const RELEASES_REPO: &str = env!("ARKE_RELEASES_REPO");
 /// Where Arke's source code is published (Settings › About › Source code).
 pub(crate) const SOURCE_URL: &str = if crate::brand::RENAMED {
     // The source of this modified version (AGPL).
-    "https://github.com/pascalgroner/Arke"
+    "https://github.com/pascalgroner/Talaria"
 } else {
     UPSTREAM_URL
 };
