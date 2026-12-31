@@ -9,15 +9,16 @@ Approved in outline on 2026-12-31. Two parts, done in this order, each with its 
   `macos` as a branch changes with it: workflow triggers, `docs/macos-release.md`, links.
 - Upstream is taken over per release tag `vX.Y.Z` (not release candidates, not single commits):
   branch `sync/vX.Y.Z` from `talaria`, merge the tag (merge, not rebase), pull request, build, merge.
-- A scheduled workflow runs daily. When upstream has a newer stable tag than the fork contains, it
-  updates `main` and opens the pull request. If the merge has conflicts, it opens an issue naming
-  the files instead. GitHub Issues must be enabled for this.
+- A scheduled workflow runs daily. When upstream has a newer stable tag than `talaria` contains, it
+  opens one issue for that tag with the steps to merge it. GitHub Issues must be enabled for this.
+  The merge itself (update `main`, sync branch, pull request) is done by hand or in a Claude session.
+- The workflow does not push or merge: GitHub's default token may not push changes to workflow
+  files, which upstream releases can contain. A personal access token would allow it; we do without.
 - Upstream's own workflows stay disabled. Its `v*` tags are not pushed to the fork.
-- A pull request opened by a workflow with the default token starts no other workflow, so the sync
-  workflow starts the build itself.
-- The build for a pull request never gets the signing secrets (unsigned build and tests only).
+- A check build for pull requests into `talaria` (macOS and Windows, unsigned, tests) has no access
+  to the signing secrets.
 
-Done when: a new upstream release appears as a pull request or an issue without any action by hand.
+Done when: a new upstream release appears as an issue without any action by hand.
 
 ## Part 2: Talaria for Windows x64
 
