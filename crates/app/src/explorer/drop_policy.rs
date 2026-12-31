@@ -501,10 +501,6 @@ impl From<gpui::Modifiers> for Keys {
 impl Keys {
     /// The Finder's keys, in the policy's terms: Option copies, Command (or Shift) moves, both
     /// make a link, and Control asks.
-    #[cfg_attr(
-        not(any(target_os = "macos", test)),
-        expect(dead_code, reason = "the Mac's keys")
-    )]
     const fn mac(modifiers: gpui::Modifiers) -> Self {
         Self {
             ctrl: modifiers.alt,

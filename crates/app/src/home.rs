@@ -1356,7 +1356,7 @@ impl HomePage {
                     cx.emit(HomeEvent::OpenInNewTab {
                         path: path.clone(),
                         activate: e.modifiers().shift,
-                    })
+                    });
                 }
                 _ if recent_click_opens(crate::prefs::single_click(), e.click_count()) => {
                     cx.emit(event.clone());
