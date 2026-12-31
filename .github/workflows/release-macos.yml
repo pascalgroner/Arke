@@ -1,12 +1,12 @@
 # The fork's own build: a universal, signed and notarised Talaria.app and disk image, macOS only.
-# Runs on a push to the macos branch (not for documentation alone), on a mac-v* tag (upstream's release.yml takes v*)
+# Runs on a push to the talaria branch (not for documentation alone), on a mac-v* tag (upstream's release.yml takes v*)
 # and by hand. Never on pull requests, which must not reach the signing secrets.
 # The files are only kept for download when the repository variable MACOS_PUBLISH is "true".
 name: release-macos
 
 on:
   push:
-    branches: [macos]
+    branches: [talaria]
     # A tag is built whatever it changed: GitHub applies these to branch pushes only.
     paths-ignore: ["**.md", "docs/**", "manual/**", ".changeset/**"]
     tags: ["mac-v*"]

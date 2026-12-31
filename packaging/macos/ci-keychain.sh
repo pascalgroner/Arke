@@ -4,8 +4,8 @@
 #   packaging/macos/ci-keychain.sh create | delete
 set -euo pipefail
 
-keychain=${RUNNER_TEMP:?only for CI}/arke-signing.keychain-db
-profile=arke-notary
+keychain=${RUNNER_TEMP:?only for CI}/talaria-signing.keychain-db
+profile=talaria-notary
 
 case ${1:-} in
   delete)

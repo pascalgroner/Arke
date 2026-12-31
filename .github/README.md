@@ -15,13 +15,13 @@ Talaria into Applications. The app is signed and notarised, universal (Apple sil
 installed copy [updates itself](../docs/macos.md#updates). If the release page is empty, nothing is published yet:
 build from source as below.
 
-**Windows:** use the original, from
-[Koimsurai/Arke releases](https://github.com/Koimsurai/Arke/releases/latest). This fork makes no Windows builds.
-Linux is there too, as a preview.
+**Windows:** always install the original Arke, from
+[Koimsurai/Arke releases](https://github.com/Koimsurai/Arke/releases/latest). Windows builds made by this fork are
+for testing only; do not install them for daily use. Linux is there too, as a preview.
 
 ## Build and start on a Mac
 
-You need [Rust](https://rustup.rs) and Xcode's command line tools. On the `macos` branch:
+You need [Rust](https://rustup.rs) and Xcode's command line tools. On the `talaria` branch:
 
 ```bash
 ./test-run.sh --build

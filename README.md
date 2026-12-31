@@ -1,8 +1,10 @@
 > [!NOTE]
 > **This is a modified version of [Arke](https://github.com/Koimsurai/Arke)** (Copyright © 2026
-> Koimsurai, AGPL-3.0), with an unfinished macOS port on the `macos` branch, changed from
+> Koimsurai, AGPL-3.0), with an unfinished macOS port on the `talaria` branch, changed from
 > 2026-12-29 on. It is not official and not supported by Koimsurai, and it publishes no builds.
 > Build it from source with `./test-run.sh --build`.
+> **On Windows, always install the original Arke** from
+> [Koimsurai/Arke](https://github.com/Koimsurai/Arke/releases/latest); this fork's Windows builds are for testing only.
 
 <p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="Arke logo"></p>
 
