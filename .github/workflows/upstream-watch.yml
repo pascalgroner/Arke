@@ -1,0 +1,36 @@
+# Opens one issue when Arke has a release that talaria does not contain. It never pushes or
+# merges (docs/upstream-sync.md).
+name: upstream-watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: talaria
+          fetch-depth: 0
+          persist-credentials: false
+      - name: open an issue for a new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tools/upstream-watch.test.sh
+          tag=$(tools/upstream-watch.sh)
+          [ -n "$tag" ] || { echo "up to date"; exit 0; }
+          title="Merge Arke $tag"
+          # Closed ones too: a release we decided to skip is not asked about again.
+          found=$(gh issue list --state all --limit 200 --json title --jq ".[] | select(.title == \"$title\")")
+          [ -z "$found" ] || { echo "already asked"; exit 0; }
+          gh issue create --title "$title" \
+            --body "Arke released [$tag](https://github.com/Koimsurai/Arke/releases/tag/$tag). Steps: [docs/upstream-sync.md](https://github.com/$GH_REPO/blob/talaria/docs/upstream-sync.md)."
