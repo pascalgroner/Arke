@@ -54,15 +54,12 @@ identity=${MACOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
 [ -n "$identity" ] || { echo "no Developer ID Application certificate in the keychain" >&2; exit 1; }
 
 rm -rf "$out"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/icon.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/talaria"
 
-for size in 16 32 128 256 512; do
-  rsvg-convert -w $size -h $size crates/app/assets/brand/talaria.svg -o "$out/icon.iconset/icon_${size}x$size.png"
-  rsvg-convert -w $((size * 2)) -h $((size * 2)) crates/app/assets/brand/talaria.svg \
-    -o "$out/icon.iconset/icon_${size}x$size@2x.png"
-done
-iconutil -c icns "$out/icon.iconset" -o "$app/Contents/Resources/talaria.icns"
+# Kept in the repository, so that no build machine needs an SVG renderer. After a change to
+# crates/app/assets/brand/talaria.svg run packaging/macos/make-icon.sh and commit the result.
+cp packaging/macos/talaria.icns "$app/Contents/Resources/talaria.icns"
 
 cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$app/Contents/Resources/"
 
@@ -127,7 +124,7 @@ if [ -n "${MACOS_NOTARY_PROFILE:-}" ]; then
 else
   echo "not notarised: set MACOS_NOTARY_PROFILE before giving the files to anyone"
 fi
-rm -rf "$out/stage" "$out/icon.iconset" "$out/notary.log"
+rm -rf "$out/stage" "$out/notary.log"
 if [ -n "${ARKE_BUILD_NUMBER:-}" ] && [ -n "${ARKE_RELEASES_REPO:-}" ] && [ -n "${ARKE_RELEASE_TAG:-}" ]; then
   # What a running Talaria downloads to update itself (update.rs), made after stapling.
   zip=talaria-$version-macos.zip

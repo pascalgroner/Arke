@@ -22,9 +22,10 @@ concurrency:
 
 jobs:
   dmg:
-    # Apple silicon: Homebrew has no ready-built librsvg for Intel and builds it past the time limit.
-    runs-on: macos-26
-    timeout-minutes: 90
+    # Intel: GitHub often had no Apple silicon runner to give. The app is universal either way.
+    # The build is slower there, hence the time limit.
+    runs-on: macos-26-intel
+    timeout-minutes: 180
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -50,7 +51,6 @@ jobs:
         id: version
       - name: tools
         run: |
-          brew install librsvg
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
