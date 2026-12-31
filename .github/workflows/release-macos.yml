@@ -22,8 +22,8 @@ concurrency:
 
 jobs:
   dmg:
-    # Intel: Apple silicon runners were often not to be had. The app is universal either way.
-    runs-on: macos-26-intel
+    # Apple silicon: Homebrew has no ready-built librsvg for Intel and builds it past the time limit.
+    runs-on: macos-26
     timeout-minutes: 90
     outputs:
       tag: ${{ steps.version.outputs.tag }}

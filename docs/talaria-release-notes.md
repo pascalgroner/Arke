@@ -1,6 +1,6 @@
 # Talaria release notes
 
-## 0.15.2.2991
+## 0.15.2.2992
 
 The first public release of Talaria, a file explorer for macOS based on [Arke](https://github.com/Koimsurai/Arke)
 0.15.2. It is a modified version under its own name and logo, not official and not supported by Koimsurai.
