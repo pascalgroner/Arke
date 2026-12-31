@@ -5,8 +5,8 @@ by Koimsurai.
 
 This page is for the macOS version in this fork: what it adds for the Mac, what works differently
 from [Arke for Windows](https://github.com/Koimsurai/Arke), and what is still missing compared with
-Windows and with Finder. The port is unfinished and no signed download is published yet (see the
-[release plan](macos-release.md)).
+Windows and with Finder. The port is unfinished. Signed downloads are on the
+[release page](https://github.com/pascalgroner/Talaria/releases/latest).
 
 ## Start it
 
