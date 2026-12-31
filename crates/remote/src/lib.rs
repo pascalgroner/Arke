@@ -22,6 +22,15 @@
 
 rust_i18n::i18n!("locales", fallback = "en");
 
+/// A text of this crate with the name the build shows: the macOS build is Talaria.
+fn branded(text: std::borrow::Cow<'_, str>) -> String {
+    if cfg!(all(target_os = "macos", not(test))) {
+        text.replace("Arke", "Talaria")
+    } else {
+        text.into_owned()
+    }
+}
+
 pub mod creds;
 pub mod dav;
 pub mod error;

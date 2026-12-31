@@ -13,10 +13,36 @@ use gpui::{AnyElement, Image, ImageFormat, IntoElement, ParentElement, Styled, d
 
 use crate::theme;
 
-static SMALL: LazyLock<Arc<Image>> =
-    LazyLock::new(|| png(include_bytes!("../assets/brand/arke-32.png")));
-static LARGE: LazyLock<Arc<Image>> =
-    LazyLock::new(|| png(include_bytes!("../assets/brand/arke-96.png")));
+/// The macOS build is a modified version under its own name and logo (TRADEMARK.md). Tests run
+/// as Arke everywhere, so they read the same texts on every system.
+pub(crate) const RENAMED: bool = cfg!(all(target_os = "macos", not(test)));
+
+/// The name this build shows.
+pub(crate) const NAME: &str = if RENAMED { "Talaria" } else { "Arke" };
+
+/// `text` with the name this build shows in place of Arke's.
+pub(crate) fn renamed(text: String) -> String {
+    if RENAMED { rename(&text) } else { text }
+}
+
+fn rename(text: &str) -> String {
+    text.replace("Arke", "Talaria")
+}
+
+static SMALL: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    png(if RENAMED {
+        include_bytes!("../assets/brand/talaria-32.png")
+    } else {
+        include_bytes!("../assets/brand/arke-32.png")
+    })
+});
+static LARGE: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    png(if RENAMED {
+        include_bytes!("../assets/brand/talaria-96.png")
+    } else {
+        include_bytes!("../assets/brand/arke-96.png")
+    })
+});
 
 fn png(bytes: &'static [u8]) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
@@ -45,4 +71,15 @@ pub(crate) fn about_mark() -> AnyElement {
         .size(crate::theme::scaled_px(62.))
         .flex_none()
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_name_is_swapped_and_placeholders_stay() {
+        assert_eq!(
+            super::rename("Arke の %{name}: Arke"),
+            "Talaria の %{name}: Talaria"
+        );
+    }
 }

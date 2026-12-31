@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms under section 7 of the license: see NOTICE.
 
-//! Updating Arke's own app bundle from a zip of a newer one. What goes in must be signed by the
+//! Updating Talaria's own app bundle from a zip of a newer one. What goes in must be signed by the
 //! same team as the running app, accepted by Gatekeeper (notarised) and of the version that was
 //! asked for; the checksum beside the download only shows it arrived whole.
 
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The bundle's name inside the zip.
-const APP: &str = "Arke.app";
+const APP: &str = "Talaria.app";
 
 /// The `.app` that `exe` is the program of, `None` when it runs on its own.
 pub fn of(exe: &Path) -> Option<PathBuf> {
@@ -128,7 +128,7 @@ fn old(app: &Path) -> PathBuf {
 /// Puts the app in `zip` where `app` is, after checking it, and keeps the one before beside it.
 /// On any failure `app` stays as it is. Background thread.
 pub fn replace(zip: &Path, version: &str, app: &Path) -> io::Result<()> {
-    let staging = app.with_file_name(".arke-update");
+    let staging = app.with_file_name(".talaria-update");
     let put = unpack_checked(zip, &staging, version, app).and_then(|new| {
         let old = old(app);
         let _ = std::fs::remove_dir_all(&old);
@@ -165,15 +165,15 @@ mod tests {
 
     #[test]
     fn only_a_program_inside_a_bundle_has_one() {
-        let exe = Path::new("/Applications/Arke.app/Contents/MacOS/arke");
-        assert_eq!(of(exe), Some(PathBuf::from("/Applications/Arke.app")));
-        assert_eq!(of(Path::new("/x/target/debug/arke")), None);
+        let exe = Path::new("/Applications/Talaria.app/Contents/MacOS/talaria");
+        assert_eq!(of(exe), Some(PathBuf::from("/Applications/Talaria.app")));
+        assert_eq!(of(Path::new("/x/target/debug/talaria")), None);
     }
 
     #[test]
     fn rolling_back_needs_the_old_one() {
         let root = std::env::temp_dir().join(format!("arke-bundle-{}", std::process::id()));
-        let app = root.join("Arke.app");
+        let app = root.join("Talaria.app");
         std::fs::create_dir_all(&app).unwrap();
         assert!(roll_back(&app).is_err());
         assert!(app.is_dir(), "the app stays");

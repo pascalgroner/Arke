@@ -68,10 +68,11 @@ pub(crate) fn print_version() -> std::process::ExitCode {
 }
 
 fn version_line(version: &str, commit: &str) -> String {
+    let name = crate::brand::NAME.to_lowercase();
     if commit.is_empty() {
-        format!("arke {version}\n")
+        format!("{name} {version}\n")
     } else {
-        format!("arke {version} ({commit})\n")
+        format!("{name} {version} ({commit})\n")
     }
 }
 

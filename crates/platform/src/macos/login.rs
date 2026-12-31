@@ -8,7 +8,7 @@ use std::io;
 use std::path::Path;
 
 /// The agent's name and file.
-const LABEL: &str = "arke.macos.login";
+const LABEL: &str = "talaria.macos.login";
 
 /// `text` as the content of an XML element.
 fn escaped(text: &str) -> String {
@@ -65,12 +65,12 @@ mod tests {
     #[test]
     fn the_agent_opens_the_app_and_goes_away_when_turned_off() {
         let home = std::env::temp_dir().join(format!("arke-login-{}", std::process::id()));
-        let file = home.join("Library/LaunchAgents/arke.macos.login.plist");
-        let exe = Path::new("/Applications/A&B/Arke.app/Contents/MacOS/arke");
+        let file = home.join("Library/LaunchAgents/talaria.macos.login.plist");
+        let exe = Path::new("/Applications/A&B/Talaria.app/Contents/MacOS/talaria");
         set(&home, exe, true).unwrap();
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(text.contains("<string>/usr/bin/open</string>"), "{text}");
-        assert!(text.contains("<string>/Applications/A&amp;B/Arke.app</string>"));
+        assert!(text.contains("<string>/Applications/A&amp;B/Talaria.app</string>"));
         set(&home, exe, false).unwrap();
         assert!(!file.exists());
         set(&home, exe, false).unwrap();

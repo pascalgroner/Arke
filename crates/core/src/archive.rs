@@ -196,14 +196,14 @@ pub enum ArchiveError {
     WrongPassword,
     /// It is password-protected, and the reader Windows has for the format can't decrypt: no
     /// password helps, so none is asked for (#2639).
-    #[error("{}", t!("archive.locked", format = .format))]
+    #[error("{}", crate::branded(t!("archive.locked", format = .format)))]
     Locked {
         /// Format label (`RAR`, `tar.xz`...).
         format: &'static str,
     },
     /// Windows' reader failed on what is in the file: a checksum that doesn't match, or data it
     /// can't decode. It may get this wrong of a file that is fine, so no damage is claimed (#2347).
-    #[error("{}", t!("archive.unreadable", format = .format))]
+    #[error("{}", crate::branded(t!("archive.unreadable", format = .format)))]
     Unreadable {
         /// Format label (`RAR`).
         format: &'static str,
@@ -212,7 +212,7 @@ pub enum ArchiveError {
         source: Box<Self>,
     },
     /// The archive uses a compression method the reader doesn't implement.
-    #[error("{}", t!("archive.unsupported_method", method = .method))]
+    #[error("{}", crate::branded(t!("archive.unsupported_method", method = .method)))]
     UnsupportedMethod {
         /// Method name as reported by the decoder.
         method: String,
@@ -379,7 +379,7 @@ pub enum Unchangeable {
     #[error("{}", t!("archive.fixed_signed"))]
     Signed,
     /// It has something in it that would be lost.
-    #[error("{}", t!("archive.fixed_unknown"))]
+    #[error("{}", crate::branded(t!("archive.fixed_unknown")))]
     Unknown,
     /// Its files are protected in more than one way, so there is none to add others with.
     #[error("{}", t!("archive.fixed_passwords"))]

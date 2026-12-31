@@ -1,8 +1,8 @@
 # Plan: signed macOS downloads built by CI
 
-A universal `Arke.app` and a DMG, signed with a Developer ID and notarised by Apple, attached to a release of
-this fork, which installed copies update themselves from. The workflow does all of it; publishing is switched off
-until the name is settled.
+A universal `Talaria.app` and a DMG, signed with a Developer ID and notarised by Apple, attached to a release of
+this fork, which installed copies update themselves from. The workflow does all of it; publishing stays switched
+off until the owner turns it on.
 
 ## The build on GitHub
 
@@ -18,12 +18,12 @@ tag or a run by hand makes a release, marked as latest:
 
 | File | For |
 | --- | --- |
-| `Arke-<version>-macos.dmg` | people installing it |
-| `arke-<version>-macos.zip` and `.sha256` | installed copies updating themselves |
+| `Talaria-<version>-macos.dmg` | people installing it |
+| `talaria-<version>-macos.zip` and `.sha256` | installed copies updating themselves |
 | `version.json` | the update check: version, date, release page, size. Written by the build, never by hand |
 | `SHA256SUMS` | checking a download |
 
-A push to `macos` only builds and checks. Leave `MACOS_PUBLISH` unset until the name is settled.
+A push to `macos` only builds and checks. Publishing needs `MACOS_PUBLISH`, which is unset.
 
 To release: Actions › release-macos › Run workflow on `macos`. Then check that the release is marked latest and has
 the files above, and that an installed older copy finds it (**Settings › About › Check for updates**).
@@ -36,10 +36,9 @@ The other workflows are the original project's (Windows and Linux); keep them di
 packaging/macos/build-dmg.sh
 ```
 
-It builds `target/macos/Arke.app` and a DMG, signed with the keychain's Developer ID Application certificate and
-with a placeholder ID (`local.arke.macos`). Set `MACOS_NOTARY_PROFILE` to have Apple notarise both. It builds for
-Intel too when `x86_64-apple-darwin` is installed (`rustup target add x86_64-apple-darwin`). Keep such builds to
-yourself until the name is settled.
+It builds `target/macos/Talaria.app` and a DMG, signed with the keychain's Developer ID Application certificate and
+with the ID `io.github.pascalgroner.Talaria`. Set `MACOS_NOTARY_PROFILE` to have Apple notarise both. It builds for
+Intel too when `x86_64-apple-darwin` is installed (`rustup target add x86_64-apple-darwin`).
 
 ## Clean up build output
 
@@ -50,11 +49,15 @@ packaging/macos/clean.sh --dry-run
 Without `--dry-run` it removes the packaging's working files and cargo's incremental data; with `--all` also the
 compiled programs and the DMG. Sources, settings and logs stay.
 
+## Naming
+
+The app is **Talaria**, with its own logo and ID, as the original developer asked (2026-12-30): published builds use
+their own name and logo, and "based on Arke" with a link back is fine. Trademark registers have not been searched.
+
 ## Decisions before anything is published
 
 | Decision | Why |
 | --- | --- |
-| Name, logo and bundle ID of the fork | [TRADEMARK.md](../TRADEMARK.md): a published modified build may not use Arke's name or logo, update or support links, or app IDs |
 | Apple Developer Program membership | Paid yearly; required for a Developer ID certificate and notarising |
 | Publisher name shown by macOS | It is the name on the certificate |
 
@@ -88,7 +91,6 @@ a missing file would otherwise be stored as an empty secret without an error.
 
 | Step | Size |
 | --- | --- |
-| Name, icon, bundle ID and links in About | medium |
 | Release notes for people (the release now lists the commits) | small |
 | Third-party licenses checked for the macOS build | small |
 
@@ -105,7 +107,7 @@ a missing file would otherwise be stored as an empty secret without an error.
 ## Test before the first release
 
 1. Sign and notarise once on a Mac, then run the workflow by hand.
-2. On the downloaded files, `spctl -a -vv Arke.app` must say `accepted` and `source=Notarized Developer ID`.
+2. On the downloaded files, `spctl -a -vv Talaria.app` must say `accepted` and `source=Notarized Developer ID`.
 3. Try the signed app on a second Mac or user account: opening folders in Desktop, Documents and Downloads, "Open with"
    and "Choose another app", Trash, and settings written outside the bundle. The hardened runtime can break what
    works unsigned.

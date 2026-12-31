@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Starts the newest test build of Arke from this checkout and follows its log (macOS, Linux):
+# Starts the newest test build of Talaria (Arke on macOS) from this checkout and follows its log (macOS, Linux):
 #   ./test-run.sh [--build] [folder]
 # --build builds first; without a build yet it does so anyway. Settings, state, cache and logs go
-# to target/test-run/, so an installed Arke's are not touched. The files shown are the real ones.
+# to target/test-run/, so an installed copy's are not touched. The files shown are the real ones.
 set -euo pipefail
 
 usage() { sed -n '2,5s/^# \{0,1\}//p' "$0"; }

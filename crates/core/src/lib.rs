@@ -29,6 +29,15 @@
 // locale with rust_i18n::set_locale.
 rust_i18n::i18n!("locales", fallback = "en");
 
+/// A text of this crate with the name the build shows: the macOS build is Talaria.
+fn branded(text: std::borrow::Cow<'_, str>) -> String {
+    if cfg!(all(target_os = "macos", not(test))) {
+        text.replace("Arke", "Talaria")
+    } else {
+        text.into_owned()
+    }
+}
+
 /// Tests: how much a piece of code allocates at most. Counted for the whole process, since memory
 /// is often freed on another thread than the one that allocated it (decoders hand rows to worker
 /// threads), so it is exact only with no other test running at the same time, as under nextest.

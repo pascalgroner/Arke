@@ -1,8 +1,7 @@
-# The fork's own build: a universal, signed and notarised Arke.app and disk image, macOS only.
+# The fork's own build: a universal, signed and notarised Talaria.app and disk image, macOS only.
 # Runs on a push to the macos branch (not for documentation alone), on a mac-v* tag (upstream's release.yml takes v*)
 # and by hand. Never on pull requests, which must not reach the signing secrets.
-# The files are only kept for download when the repository variable MACOS_PUBLISH is "true": a
-# published build needs its own name (TRADEMARK.md).
+# The files are only kept for download when the repository variable MACOS_PUBLISH is "true".
 name: release-macos
 
 on:
@@ -70,10 +69,10 @@ jobs:
         run: packaging/macos/build-dmg.sh --package-only
       - name: check
         run: |
-          spctl -a -vv target/macos/Arke.app
-          xcrun stapler validate target/macos/Arke.app
+          spctl -a -vv target/macos/Talaria.app
+          xcrun stapler validate target/macos/Talaria.app
           spctl -a -vv -t open --context context:primary-signature target/macos/*.dmg
-          target/macos/Arke.app/Contents/MacOS/arke --version
+          target/macos/Talaria.app/Contents/MacOS/talaria --version
           (cd target/macos && shasum -a 256 *.dmg *.zip >SHA256SUMS)
       - name: remove the signing keychain
         if: always()
@@ -81,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: vars.MACOS_PUBLISH == 'true'
         with:
-          name: arke-macos
+          name: talaria-macos
           path: |
             target/macos/*.dmg
             target/macos/SHA256SUMS
@@ -101,7 +100,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: arke-macos
+          name: talaria-macos
           path: dist
       - name: publish
         env:
@@ -109,4 +108,4 @@ jobs:
           TAG: ${{ needs.dmg.outputs.tag }}
         run: |
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Arke for macOS ${TAG#mac-v}" --generate-notes --latest
+            --title "Talaria for macOS ${TAG#mac-v}" --generate-notes --latest

@@ -11,7 +11,17 @@ pub(crate) const COMMIT: &str = env!("ARKE_COMMIT");
 /// GitHub repo with releases (`owner/name`); empty disables update checks
 pub(crate) const RELEASES_REPO: &str = env!("ARKE_RELEASES_REPO");
 /// Where Arke's source code is published (Settings › About › Source code).
-pub(crate) const SOURCE_URL: &str = "https://github.com/Koimsurai/Arke";
+pub(crate) const SOURCE_URL: &str = if crate::brand::RENAMED {
+    // The source of this modified version (AGPL).
+    "https://github.com/pascalgroner/Arke"
+} else {
+    UPSTREAM_URL
+};
+/// The project this one is based on.
+pub(crate) const UPSTREAM_URL: &str = "https://github.com/Koimsurai/Arke";
+/// Says in Settings › About that this is a modified version, and since when (AGPL section 5).
+pub(crate) const MODIFIED_NOTICE: &str =
+    "Talaria is based on Arke: a modified version for macOS, changed since 2026 by P. Groner.";
 /// Whose Arke is, in Settings › About; the same words in every language (NOTICE, section 7(b)).
 pub(crate) const COPYRIGHT: &str = "Copyright (C) 2026 Koimsurai";
 /// Arke's own notice and license, first in Settings › About › Licenses.

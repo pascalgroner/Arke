@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Talaria's mark: a wing whose strokes make a T. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#137C86"/>
+      <stop offset="1" stop-color="#083C46"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E4FFF6"/>
+      <stop offset="1" stop-color="#74DFC2"/>
+    </linearGradient>
+  </defs>
+  <rect x="20" y="20" width="216" height="216" rx="49" fill="url(#bg)"/>
+  <path fill="url(#wing)" d="M46 74
+    C90 50 158 38 214 56
+    C205 76 190 85 168 88
+    L200 90
+    C190 107 171 116 149 116
+    L173 121
+    C164 134 150 137 137 135
+    C137 170 121 200 92 219
+    C100 181 101 140 92 96
+    C78 91 63 85 46 74 Z"/>
+</svg>

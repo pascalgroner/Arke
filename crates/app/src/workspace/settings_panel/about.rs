@@ -173,7 +173,7 @@ fn about_header() -> AnyElement {
                     div()
                         .text_size(theme::fs_20())
                         .font_weight(theme::FW_STRONG)
-                        .child(readable("Arke")),
+                        .child(readable(crate::brand::NAME)),
                 )
                 .child(
                     div()
@@ -230,6 +230,18 @@ fn about_legal() -> AnyElement {
                 .w_full()
                 .child(readable(crate::build_info::COPYRIGHT)),
         )
+        .children(crate::brand::RENAMED.then(|| {
+            div()
+                .w_full()
+                .child(readable(crate::build_info::MODIFIED_NOTICE))
+        }))
+        .children(crate::brand::RENAMED.then(|| {
+            crate::components::Link::new("about-upstream", "Arke".to_owned())
+                .key_stop()
+                .on_click(|_, _, cx| {
+                    super::super::update_page::open_url(crate::build_info::UPSTREAM_URL, cx);
+                })
+        }))
         .child(
             div()
                 .debug_selector(|| "about-legal".to_owned())

@@ -31,12 +31,23 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+/// The name this build goes by where the system shows it: the macOS build has its own
+/// (TRADEMARK.md).
+pub const APP_NAME: &str = if cfg!(target_os = "macos") {
+    "Talaria"
+} else {
+    "Arke"
+};
+
 /// The folder name under each root.
 #[cfg(windows)]
 pub const APP_DIR: &str = "Arke";
 /// The folder name under each root.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const APP_DIR: &str = "arke";
+/// The folder name under each root: the macOS build is Talaria and keeps apart from Arke.
+#[cfg(target_os = "macos")]
+pub const APP_DIR: &str = "talaria";
 
 /// The roaming root itself (`%APPDATA%`, `$XDG_CONFIG_HOME`), for what lives outside Arke's
 /// folder, like the Start menu shortcuts.

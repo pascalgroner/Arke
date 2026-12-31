@@ -1,15 +1,17 @@
 <!-- GitHub shows this page instead of ../README.md, which stays as upstream wrote it. -->
 
-# Arke for macOS (unofficial fork)
+<p align="center"><img src="../crates/app/assets/brand/talaria.svg" width="96" alt="Talaria logo"></p>
 
-A macOS port of [Arke](https://github.com/Koimsurai/Arke), the file explorer by Koimsurai, written in Rust.
-This is a modified version (Copyright © 2026 Koimsurai, AGPL-3.0, changed from 2026-12-29 on). It is not
-official and not supported by Koimsurai.
+# Talaria
+
+A file explorer for macOS, written in Rust. Talaria is **based on [Arke](https://github.com/Koimsurai/Arke)**:
+a modified version (Copyright © 2026 Koimsurai, AGPL-3.0, changed from 2026-12-29 on by P. Groner). It is not
+official and not supported by Koimsurai. Questions about Talaria go to info@pv-groner.ch.
 
 ## Download
 
 **macOS:** [**Latest release**](https://github.com/pascalgroner/Arke/releases/latest): open the DMG and drag
-Arke into Applications. The app is signed and notarised, universal (Apple silicon and Intel), macOS 13 or newer. An
+Talaria into Applications. The app is signed and notarised, universal (Apple silicon and Intel), macOS 13 or newer. An
 installed copy [updates itself](../docs/macos.md#updates). If the release page is empty, nothing is published yet:
 build from source as below.
 
@@ -27,7 +29,7 @@ You need [Rust](https://rustup.rs) and Xcode's command line tools. On the `macos
 
 ## Documentation
 
-- [Arke on macOS](../docs/macos.md): what the port adds, how it differs from Windows, what is missing compared with Finder
+- [Talaria, based on Arke](../docs/macos.md): what the port adds, how it differs from Windows, what is missing compared with Finder
 - [Keyboard guide](../docs/keyboard.md#on-macos)
 - [The original README](../README.md): what Arke does, on Windows
 

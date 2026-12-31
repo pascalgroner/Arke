@@ -43,7 +43,11 @@ const LOG_BYTES: usize = 128 * 1024;
 const MAX_PASTE: usize = 55_000;
 
 /// Where a report can also be sent, for people without a GitHub account.
-const SUPPORT_EMAIL: &str = "service@koimsurai.com";
+const SUPPORT_EMAIL: &str = if crate::brand::RENAMED {
+    "info@pv-groner.ch"
+} else {
+    "service@koimsurai.com"
+};
 
 /// Result of the last action, shown in the card: a message or the error text.
 #[derive(Clone, Default)]
@@ -190,7 +194,8 @@ fn environment() -> String {
         "Windows"
     };
     format!(
-        "- Arke: {}\n- {label}: {}\n- Installed from: {}\n- Locale: {}\n",
+        "- {}: {}\n- {label}: {}\n- Installed from: {}\n- Locale: {}\n",
+        crate::brand::NAME,
         build_info::describe(),
         system_version(),
         installed_from(crate::update::package_manager()),
@@ -201,7 +206,14 @@ fn environment() -> String {
 /// Where this copy came from, so a report about a package made elsewhere can be told apart: the
 /// package manager that owns it, or Arke's own download, which updates itself.
 fn installed_from(manager: Option<crate::update::PackageManager>) -> &'static str {
-    manager.map_or("Arke's download (updates itself)", |manager| manager.name())
+    manager.map_or(
+        if crate::brand::RENAMED {
+            "Talaria's download (updates itself)"
+        } else {
+            "Arke's download (updates itself)"
+        },
+        |manager| manager.name(),
+    )
 }
 
 /// The system's version for the report and the issue form's version field: Windows' build, or on

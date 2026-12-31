@@ -49,7 +49,7 @@ pub(crate) fn unpack(packed: &[u8]) -> String {
 
 /// `packed`'s NUL-separated texts. They are used for as long as Arke runs.
 fn table(packed: &[u8]) -> Vec<&'static str> {
-    let text: &'static str = Box::leak(unpack(packed).into_boxed_str());
+    let text: &'static str = Box::leak(crate::brand::renamed(unpack(packed)).into_boxed_str());
     text.split('\0').collect()
 }
 

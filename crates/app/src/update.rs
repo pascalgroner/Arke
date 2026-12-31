@@ -175,7 +175,7 @@ pub(crate) const ARCH_SUFFIX: &str = if cfg!(target_arch = "aarch64") {
 /// Whether `name` is the release asset for `version` that ends in `suffix` (what follows
 /// `arke-<version>`: `.exe`, `-arm64-setup.exe`, `-linux-x86_64.tar.gz`, see [`asset_suffix`]).
 fn is_exe_for(name: &str, version: &str, suffix: &str) -> bool {
-    name.eq_ignore_ascii_case(&format!("arke-{version}{suffix}"))
+    name.eq_ignore_ascii_case(&format!("{ASSET_PREFIX}{version}{suffix}"))
 }
 
 /// The end of a Linux release tarball's name; the program in it is [`TARBALL_PROGRAM`].
@@ -286,6 +286,8 @@ fn pick_for(json: &str, channel: Channel, current: &Version, suffix: &str) -> Op
 const MAC_APP: bool = cfg!(all(target_os = "macos", not(test)));
 /// What follows `arke-<version>` in the name of the macOS app's zip.
 const MAC_SUFFIX: &str = "-macos.zip";
+/// What every release file's name starts with: the macOS build's carry its own name.
+const ASSET_PREFIX: &str = if MAC_APP { "talaria-" } else { "arke-" };
 
 /// The app bundle this program runs from, on a Mac.
 pub(crate) fn own_app() -> Option<PathBuf> {
@@ -340,7 +342,7 @@ fn pick_from_version_file(json: &str, repo: &str, current: &Version) -> Option<R
     if !plain(tag) || !plain(version) {
         return None;
     }
-    let name = format!("arke-{version}{MAC_SUFFIX}");
+    let name = format!("{ASSET_PREFIX}{version}{MAC_SUFFIX}");
     let url = format!("https://github.com/{repo}/releases/download/{tag}/{name}");
     Some(Release {
         version: version.to_owned(),
@@ -1099,7 +1101,7 @@ pub(crate) fn downloaded_version(name: &str, suffix: &str) -> Option<Version> {
 
 /// [`downloaded_version`] as written in the name (`0.4.0-rc.2`).
 pub(crate) fn downloaded_number<'a>(name: &'a str, suffix: &str) -> Option<&'a str> {
-    let version = name.strip_prefix("arke-")?.strip_suffix(suffix)?;
+    let version = name.strip_prefix(ASSET_PREFIX)?.strip_suffix(suffix)?;
     // `arke-0.4.0-setup.exe` is no single exe of a version `0.4.0-setup`.
     if version.ends_with(SETUP_SUFFIX) || version.ends_with("-arm64") {
         return None;

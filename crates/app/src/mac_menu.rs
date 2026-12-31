@@ -280,7 +280,8 @@ fn item(entry: Entry, cx: &App) -> Option<MenuItem> {
 fn menus(cx: &App) -> Vec<Menu> {
     BAR.iter()
         .map(|(title, entries)| {
-            let name = title.map_or_else(|| "Arke".to_owned(), |key| t!(key).into_owned());
+            let name =
+                title.map_or_else(|| crate::brand::NAME.to_owned(), |key| t!(key).into_owned());
             Menu::new(name).items(entries.iter().filter_map(|entry| item(*entry, cx)))
         })
         .collect()

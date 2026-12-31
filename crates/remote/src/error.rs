@@ -54,7 +54,7 @@ pub enum RemoteError {
     #[error("{}", t!("remote.host_unknown", fingerprint = .0.fingerprint))]
     HostKeyUnknown(HostKey),
     /// The server's key is not the one seen before: possibly an attack.
-    #[error("{}", t!("remote.host_changed", host = .0.host))]
+    #[error("{}", crate::branded(t!("remote.host_changed", host = .0.host)))]
     HostKeyChanged(HostKey),
     /// The server proves its key with SHA-1 only (`ssh-rsa`), which can be forged; the user hasn't
     /// allowed that for the location (#2465).

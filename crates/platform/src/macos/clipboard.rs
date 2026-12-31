@@ -20,7 +20,7 @@ use crate::error::PlatformError;
 use crate::types::ClipboardFiles;
 
 /// Marks files as cut.
-const CUT: &str = "io.github.koimsurai.Arke.cut";
+const CUT: &str = "io.github.pascalgroner.Talaria.cut";
 
 /// The clipboard every program shares.
 pub fn general() -> Retained<NSPasteboard> {
