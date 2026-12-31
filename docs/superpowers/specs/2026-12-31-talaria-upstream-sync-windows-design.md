@@ -20,7 +20,11 @@ Approved in outline on 2026-12-31. Two parts, done in this order, each with its 
 
 Done when: a new upstream release appears as an issue without any action by hand.
 
-## Part 2: Talaria for Windows x64
+## Part 2: Talaria for Windows x64 (for testing only)
+
+The Windows build exists to test the fork. For installing on Windows the documentation always
+points to the original, https://github.com/Koimsurai/Arke/releases/latest. The Windows setup is
+kept as a workflow artifact and is not attached to public releases.
 
 ### Identity
 On Windows too, the build is Talaria and can be installed beside Arke without either touching the
@@ -37,12 +41,7 @@ merges simple and is an exception to the portable-folder rule for new Rust proje
 ### Build and release
 - Only `talaria-<version>-x64-setup.exe` (Inno Setup) and its SHA-256. No ARM, no bare exe.
 - Version: `<upstream version>.<commit count>`, the same as macOS.
-- One workflow builds both systems. One release per version, tag `talaria-v<version>`, holds the
-  macOS and Windows files and one `version.json` (`version`, `released`, `release_url`, and `size`
-  of the macOS zip, which the macOS updater reads). Two separate releases would take "latest" from
-  each other.
-- Publishing stays off until the owner turns it on. The repository variable `MACOS_PUBLISH` is
-  renamed to `PUBLISH`.
+- Releases hold the macOS files only. The Windows version check reads the same `version.json`.
 - The setup is not signed: Windows SmartScreen warns when it is run.
 
 ### Version check
@@ -59,6 +58,14 @@ merges simple and is an exception to the portable-folder rule for new Rust proje
 - Automated: unit tests for the version file on Windows and for the Windows names; the workflow
   checks that the setup installs silently, the program prints its version, and uninstall works.
 - By hand on a Windows PC: install beside Arke, open folders, search, update check, uninstall.
+
+## Part 3: public macOS releases
+- Every push to `talaria` builds the DMG and the zipped app, both holding the signed and notarised
+  app (the DMG is signed and notarised too).
+- The notary login is renewed with an app-specific password for Talaria, entered by the owner as
+  the secret `APPLE_APP_PASSWORD`. Keychain and profile names change from `arke` to `talaria`.
+- Releases are public: repository variable `MACOS_PUBLISH` = `true`, release by tag `mac-v*` or
+  run by hand, never a draft. Verified after publishing without being signed in.
 
 ## Out of scope
 ARM64, code signing for Windows, self-update on Windows, Linux, changes to the About page beyond

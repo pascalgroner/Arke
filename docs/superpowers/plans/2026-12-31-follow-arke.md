@@ -330,3 +330,23 @@ The fork changed shared code and has never been compiled or tested on Windows, s
 may fail. For each failure use superpowers:systematic-debugging, fix in the fork's code (keep
 upstream's behaviour on Windows), commit as `fix(windows): <what>`, and run again.
 Expected at the end: both jobs green.
+
+---
+
+### Task 5: Windows note and Talaria names for signing
+
+**Files:** `.github/README.md`, `README.md`, `packaging/macos/ci-keychain.sh`
+
+- [ ] Front page and README note: for Windows always install the original Arke (link to
+  `Koimsurai/Arke/releases/latest`); this fork's Windows builds are for testing only.
+- [ ] `ci-keychain.sh`: `arke-signing.keychain-db` -> `talaria-signing.keychain-db`,
+  `arke-notary` -> `talaria-notary`. Verify with `bash -n`; commit and push.
+
+### Task 6: Public macOS release (after the owner's yes)
+
+- [ ] Owner creates an app-specific password named Talaria and runs
+  `gh secret set APPLE_APP_PASSWORD --repo pascalgroner/Talaria`.
+- [ ] Release notes and a "What's new" section on the front page.
+- [ ] `gh variable set MACOS_PUBLISH --body true`, `gh workflow run release-macos --ref talaria`.
+- [ ] Check without signing in: the release is latest, not a draft, and DMG, zip, checksums and
+  `version.json` download.
